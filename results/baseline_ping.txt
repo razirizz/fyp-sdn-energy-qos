@@ -1,0 +1,14 @@
+PING 10.0.0.15 (10.0.0.15) 56(84) bytes of data.
+64 bytes from 10.0.0.15: icmp_seq=1 ttl=64 time=161 ms
+64 bytes from 10.0.0.15: icmp_seq=2 ttl=64 time=25.1 ms
+64 bytes from 10.0.0.15: icmp_seq=4 ttl=64 time=127 ms
+64 bytes from 10.0.0.15: icmp_seq=7 ttl=64 time=126 ms
+64 bytes from 10.0.0.15: icmp_seq=11 ttl=64 time=127 ms
+64 bytes from 10.0.0.15: icmp_seq=12 ttl=64 time=128 ms
+64 bytes from 10.0.0.15: icmp_seq=13 ttl=64 time=127 ms
+64 bytes from 10.0.0.15: icmp_seq=14 ttl=64 time=127 ms
+64 bytes from 10.0.0.15: icmp_seq=15 ttl=64 time=128 ms
+
+--- 10.0.0.15 ping statistics ---
+15 packets transmitted, 9 received, 40% packet loss, time 14225ms
+rtt min/avg/max/mdev = 25.073/119.543/160.918/35.027 ms

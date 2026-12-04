@@ -1,0 +1,2 @@
+mode,packets_sent,packets_received,packets_lost,pdr_percent,avg_one_way_latency_ms,min_one_way_latency_ms,max_one_way_latency_ms
+baseline,3000,1664,1336,55.47,118.026,9.219,140.919

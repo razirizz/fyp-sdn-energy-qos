@@ -1,0 +1,2 @@
+mode,packets_sent,packets_received,packets_lost,pdr_percent,avg_one_way_latency_ms,min_one_way_latency_ms,max_one_way_latency_ms
+proposed,3000,3000,0,100.0,7.581,6.936,19.317
