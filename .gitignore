@@ -3,3 +3,6 @@ __pycache__/
 *.pyc
 .vscode/
 results/*.log
+ryu-env/
+__pycache__/
+*.pyc

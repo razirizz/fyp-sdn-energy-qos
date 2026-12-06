@@ -145,7 +145,7 @@ def plot_power_consumption(base_pwr, prop_pwr, out_dir):
     ax.set_ylabel("Simulated Power Consumption (Power Units)", fontsize=10)
     ax.set_ylim(0, 5300)
     ax.grid(True, linestyle=":", alpha=0.6)
-    ax.legend(loc="center right", frameon=True)
+    ax.legend(loc="upper right", bbox_to_anchor=(0.99, 0.85), frameon=True)
 
     # Annotate key operating levels directly on the chart
     ax.annotate("Baseline: 4664 units (0.0% PES)", xy=(10, 4664), xytext=(12, 4850), fontsize=9, color="#b22222")
@@ -155,7 +155,8 @@ def plot_power_consumption(base_pwr, prop_pwr, out_dir):
         ax.annotate(
             "FAST_LANE: 1520 units\n(67.4% PES)",
             xy=(mid_fast, 1520),
-            xytext=(mid_fast - 12, 2250),
+            xytext=(mid_fast, 2150),
+            ha="center",
             arrowprops={"arrowstyle": "->", "color": "#cc6600"},
             fontsize=9,
             color="#cc6600",
@@ -217,9 +218,9 @@ def plot_qos_comparison(base_sum, prop_sum, base_ping, prop_ping, out_dir):
     ax1.set_ylabel("Packet Delivery Ratio (%)", fontsize=10)
     ax1.set_xticks(x)
     ax1.set_xticklabels(labels_pdr)
-    ax1.set_ylim(0, 118)
+    ax1.set_ylim(0, 128)
     ax1.grid(True, axis="y", linestyle=":", alpha=0.6)
-    ax1.legend(loc="lower right", frameon=True)
+    ax1.legend(loc="upper center", ncol=2, frameon=True)
 
     for bar in list(bars1) + list(bars2):
         h = bar.get_height()
@@ -280,7 +281,7 @@ def plot_traffic_isolation(prop_pwr, out_dir):
     ax.set_title("Proposed Controller Traffic Isolation Across Edge Switch e1 Ports", fontsize=12, fontweight="bold")
     ax.set_xlabel("Elapsed Experiment Time (seconds)", fontsize=10)
     ax.set_ylabel("Measured Port Throughput (Mbps)", fontsize=10)
-    ax.set_ylim(-0.3, 11.5)
+    ax.set_ylim(-0.3, 14.2)
     ax.grid(True, linestyle=":", alpha=0.6)
     ax.legend(loc="upper right", frameon=True)
 
