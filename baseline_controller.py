@@ -44,8 +44,10 @@ class BaselineSDNController(app_manager.RyuApp):
             self.host_ip_to_mac[ip_addr] = mac_addr
 
         # Prepare CSV output file for baseline power logging
-        os.makedirs("results", exist_ok=True)
-        self.csv_path = os.path.join("results", "baseline_power_log.csv")
+        base_dir = os.path.dirname(os.path.abspath(__file__))
+        results_dir = os.path.join(base_dir, "results")
+        os.makedirs(results_dir, exist_ok=True)
+        self.csv_path = os.path.join(results_dir, "baseline_power_log.csv")
         self._init_csv()
         self.elapsed_sec = 0
 
@@ -310,8 +312,9 @@ class BaselineSDNController(app_manager.RyuApp):
         while True:
             # Start polling and logging once all 20 switches are connected
             if len(self.datapaths) == self.total_switches:
-                for dp in list(self.datapaths.values()):
-                    self._request_port_stats(dp)
+                e1_dp = self.datapaths.get(13)
+                if e1_dp is not None:
+                    self._request_port_stats(e1_dp)
                 self.elapsed_sec += self.poll_interval
                 self._log_baseline_power()
             hub.sleep(self.poll_interval)

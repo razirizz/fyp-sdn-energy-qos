@@ -35,113 +35,109 @@ def run_experiment(mode):
     )
 
     info(f"\n*** Starting {mode.upper()} 3-Phase Experiment ***\n")
+    iperf_srv = None
     net.start()
 
-    h1 = net.get("h1")
-    h2 = net.get("h2")
-    h15 = net.get("h15")
-    h16 = net.get("h16")
+    try:
+        h1 = net.get("h1")
+        h2 = net.get("h2")
+        h15 = net.get("h15")
+        h16 = net.get("h16")
 
-    # Wait 6s so all 20 switches connect and proposed mode enters SLEEP
-    info("*** Waiting 6 seconds for switches and initial controller state...\n")
-    time.sleep(6)
+        # Wait 6s so all 20 switches connect and proposed mode enters SLEEP
+        info("*** Waiting 6 seconds for switches and initial controller state...\n")
+        time.sleep(6)
 
-    # Start iPerf3 server on h16
-    iperf_srv = h16.popen("iperf3", "-s")
-    time.sleep(1)
+        # Start iPerf3 server on h16
+        iperf_srv = h16.popen("iperf3", "-s")
+        time.sleep(1)
 
-    # Warm up ARP and basic path for background hosts (h1 <-> h16)
-    h1.cmd("ping -c 1 10.0.0.16")
+        # Warm up ARP and basic path for background hosts (h1 <-> h16)
+        h1.cmd("ping -c 1 10.0.0.16")
 
-    # ------------------------------------------------------------------
-    # PHASE 1: LOW LOAD (30 seconds) - 2 Mbps TCP background traffic
-    # ------------------------------------------------------------------
-    info("\n*** [PHASE 1 / 0s-30s] Low Load: h1 -> h16 (2 Mbps TCP) ***\n")
-    p1_path = os.path.join(results_dir, f"{mode}_iperf_phase1.json")
-    with open(p1_path, "w") as f_p1:
-        p1_proc = h1.popen(
-            "iperf3", "-c", "10.0.0.16", "-b", "2M", "-t", "30", "-J",
-            stdout=f_p1,
-            stderr=subprocess.STDOUT,
-        )
-        p1_proc.wait()
+        # ------------------------------------------------------------------
+        # PHASE 1: LOW LOAD (30 seconds) - 2 Mbps TCP background traffic
+        # ------------------------------------------------------------------
+        info("\n*** [PHASE 1 / 0s-30s] Low Load: h1 -> h16 (2 Mbps TCP) ***\n")
+        p1_path = os.path.join(results_dir, f"{mode}_iperf_phase1.json")
+        with open(p1_path, "w") as f_p1:
+            p1_proc = h1.popen(
+                "iperf3", "-c", "10.0.0.16", "-b", "2M", "-t", "30", "-J",
+                stdout=f_p1,
+                stderr=subprocess.STDOUT,
+            )
+            p1_proc.wait()
 
-    # ------------------------------------------------------------------
-    # PHASE 2: PRIORITY SPIKE (30 seconds) - 25 Mbps UDP + Scapy DSCP 46
-    # ------------------------------------------------------------------
-    info("\n*** [PHASE 2 / 30s-60s] Priority Spike: Heavy UDP + Scapy DSCP 46 + Ping ***\n")
-    p2_path = os.path.join(results_dir, f"{mode}_iperf_phase2.json")
-    ping_path = os.path.join(results_dir, f"{mode}_ping.txt")
-    recv_log_path = os.path.join(results_dir, f"{mode}_scapy_receiver.log")
+        # ------------------------------------------------------------------
+        # PHASE 2: PRIORITY SPIKE (30 seconds) - 25 Mbps UDP + Scapy DSCP 46
+        # ------------------------------------------------------------------
+        info("\n*** [PHASE 2 / 30s-60s] Priority Spike: Heavy UDP + Scapy DSCP 46 + Ping ***\n")
+        p2_path = os.path.join(results_dir, f"{mode}_iperf_phase2.json")
+        ping_path = os.path.join(results_dir, f"{mode}_ping.txt")
+        recv_log_path = os.path.join(results_dir, f"{mode}_scapy_receiver.log")
 
-    f_p2 = open(p2_path, "w")
-    f_ping = open(ping_path, "w")
-    f_recv = open(recv_log_path, "w")
+        with open(p2_path, "w") as f_p2, open(ping_path, "w") as f_ping, open(recv_log_path, "w") as f_recv:
+            # Start heavy 25 Mbps UDP background load to saturate the 10 Mbps green path
+            p2_proc = h1.popen(
+                "iperf3", "-c", "10.0.0.16", "-u", "-b", "25M", "-l", "1400", "-t", "30", "-J",
+                stdout=f_p2,
+                stderr=subprocess.STDOUT,
+            )
 
-    # Start heavy 25 Mbps UDP background load to saturate the 10 Mbps green path
-    p2_proc = h1.popen(
-        "iperf3", "-c", "10.0.0.16", "-u", "-b", "25M", "-l", "1400", "-t", "30", "-J",
-        stdout=f_p2,
-        stderr=subprocess.STDOUT,
-    )
+            # Wait 1s then start the Scapy UDP receiver on h15
+            time.sleep(1)
+            recv_proc = h15.popen(
+                ryu_python, scapy_script, "receiver",
+                "--mode", mode,
+                "--ip", "10.0.0.15",
+                "--port", "9999",
+                "--duration", "28",
+                "--expected", "3000",
+                stdout=f_recv,
+                stderr=subprocess.STDOUT,
+            )
 
-    # Wait 1s then start the Scapy UDP receiver on h15
-    time.sleep(1)
-    recv_proc = h15.popen(
-        ryu_python, scapy_script, "receiver",
-        "--mode", mode,
-        "--ip", "10.0.0.15",
-        "--port", "9999",
-        "--duration", "28",
-        "--expected", "3000",
-        stdout=f_recv,
-        stderr=subprocess.STDOUT,
-    )
+            # Wait 1s so receiver binds and green queue fills, then launch priority burst + ping
+            time.sleep(1)
+            send_proc = h2.popen(
+                ryu_python, scapy_script, "sender",
+                "--mode", mode,
+                "--ip", "10.0.0.15",
+                "--port", "9999",
+                "--count", "3000",
+                "--interval", "0.001",
+                "--iface", "h2-eth0",
+            )
+            ping_proc = h2.popen(
+                "ping", "-Q", "0xb8", "-c", "15", "-i", "1", "10.0.0.15",
+                stdout=f_ping,
+                stderr=subprocess.STDOUT,
+            )
 
-    # Wait 1s so receiver binds and green queue fills, then launch priority burst + ping
-    time.sleep(1)
-    send_proc = h2.popen(
-        ryu_python, scapy_script, "sender",
-        "--mode", mode,
-        "--ip", "10.0.0.15",
-        "--port", "9999",
-        "--count", "3000",
-        "--interval", "0.001",
-        "--iface", "h2-eth0",
-    )
-    ping_proc = h2.popen(
-        "ping", "-Q", "0xb8", "-c", "15", "-i", "1", "10.0.0.15",
-        stdout=f_ping,
-        stderr=subprocess.STDOUT,
-    )
+            # Wait for all Phase 2 processes to complete cleanly
+            send_proc.wait()
+            ping_proc.wait()
+            p2_proc.wait()
+            recv_proc.wait()
 
-    # Wait for all Phase 2 processes to complete cleanly
-    send_proc.wait()
-    ping_proc.wait()
-    p2_proc.wait()
-    recv_proc.wait()
-
-    f_p2.close()
-    f_ping.close()
-    f_recv.close()
-
-    # ------------------------------------------------------------------
-    # PHASE 3: POST-SPIKE RECOVERY (30 seconds) - Return to 2 Mbps TCP
-    # ------------------------------------------------------------------
-    info("\n*** [PHASE 3 / 60s-90s] Post-Spike Recovery: h1 -> h16 (2 Mbps TCP) ***\n")
-    p3_path = os.path.join(results_dir, f"{mode}_iperf_phase3.json")
-    with open(p3_path, "w") as f_p3:
-        p3_proc = h1.popen(
-            "iperf3", "-c", "10.0.0.16", "-b", "2M", "-t", "30", "-J",
-            stdout=f_p3,
-            stderr=subprocess.STDOUT,
-        )
-        p3_proc.wait()
-
-    # Clean up iPerf3 server and stop Mininet
-    iperf_srv.terminate()
-    info(f"\n*** Stopping {mode.upper()} Network ***\n")
-    net.stop()
+        # ------------------------------------------------------------------
+        # PHASE 3: POST-SPIKE RECOVERY (30 seconds) - Return to 2 Mbps TCP
+        # ------------------------------------------------------------------
+        info("\n*** [PHASE 3 / 60s-90s] Post-Spike Recovery: h1 -> h16 (2 Mbps TCP) ***\n")
+        p3_path = os.path.join(results_dir, f"{mode}_iperf_phase3.json")
+        with open(p3_path, "w") as f_p3:
+            p3_proc = h1.popen(
+                "iperf3", "-c", "10.0.0.16", "-b", "2M", "-t", "30", "-J",
+                stdout=f_p3,
+                stderr=subprocess.STDOUT,
+            )
+            p3_proc.wait()
+    finally:
+        # Clean up iPerf3 server and stop Mininet even if interrupted with Ctrl+C
+        if iperf_srv is not None:
+            iperf_srv.terminate()
+        info(f"\n*** Stopping {mode.upper()} Network ***\n")
+        net.stop()
 
     # Print quick summary from the saved Scapy summary CSV
     summary_csv = os.path.join(results_dir, f"{mode}_scapy_summary.csv")

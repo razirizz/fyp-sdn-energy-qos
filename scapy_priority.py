@@ -42,8 +42,10 @@ def run_receiver(mode, listen_ip, port, duration, expected):
     sock.close()
 
     # Save per-packet latency measurements to CSV
-    os.makedirs("results", exist_ok=True)
-    packets_csv = os.path.join("results", f"{mode}_scapy_packets.csv")
+    base_dir = os.path.dirname(os.path.abspath(__file__))
+    results_dir = os.path.join(base_dir, "results")
+    os.makedirs(results_dir, exist_ok=True)
+    packets_csv = os.path.join(results_dir, f"{mode}_scapy_packets.csv")
     with open(packets_csv, mode="w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow(["seq", "t_sent", "t_received", "one_way_latency_ms"])
@@ -65,7 +67,7 @@ def run_receiver(mode, listen_ip, port, duration, expected):
         min_lat = 0.0
         max_lat = 0.0
 
-    summary_csv = os.path.join("results", f"{mode}_scapy_summary.csv")
+    summary_csv = os.path.join(results_dir, f"{mode}_scapy_summary.csv")
     with open(summary_csv, mode="w", newline="") as f:
         writer = csv.writer(f)
         writer.writerow([
