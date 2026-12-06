@@ -1,0 +1,10 @@
+Metric,Baseline SDN,Proposed Energy-Aware QoS,Improvement
+Average Power Consumption (Units),4664.00,1181.46,-74.67%
+Average Percentage Energy Saved (PES),0.00%,74.67%,+74.67%
+Scapy Priority Packets Delivered,1664 / 3000,3000 / 3000,+1336 pkts
+Scapy Priority PDR (%),55.47%,100.00%,+44.53%
+Scapy Avg One-Way Latency (ms),118.026,7.581,-93.58%
+Scapy Min / Max Latency (ms),9.219 / 140.919,6.936 / 19.317,Lower peak delay
+Ping Packet Loss (15 Packets),40.0%,0.0%,-40.0%
+Ping Avg RTT All 15 Packets (ms),119.543,22.499,-81.18%
+Ping Steady-State RTT Pkts 2-15 (ms),114.388,12.864,Pure data-plane delay
