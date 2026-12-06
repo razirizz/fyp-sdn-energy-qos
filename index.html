@@ -1,0 +1,2438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dynamic Energy-Aware SDN &amp; QoS Visualizer (4-Pod Fat-Tree)</title>
+  <style>
+    /* =========================================================================
+     * ZERO-DEPENDENCY DARK NOC DESIGN SYSTEM (OFFLINE & GITHUB PAGES READY)
+     * ========================================================================= */
+    :root {
+      --bg-app: #090e1a;
+      --bg-card: #111827;
+      --bg-inset: #0b1120;
+      --bg-console: #060a14;
+      --border-subtle: #1f2937;
+      --border-mid: #334155;
+      --text-main: #e2e8f0;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+
+      --emerald: #10b981;
+      --emerald-bg: rgba(16, 185, 129, 0.14);
+      --cyan: #06b6d4;
+      --cyan-bright: #38bdf8;
+      --cyan-bg: rgba(6, 182, 212, 0.15);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.15);
+      --violet: #a855f7;
+      --violet-bg: rgba(168, 85, 247, 0.16);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.16);
+
+      --font-sans: system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+      --font-mono: ui-monospace, 'SFMono-Regular', Menlo, Monaco, Consolas, 'Liberation Mono', monospace;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 14px;
+      line-height: 1.4;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .app-shell {
+      max-width: 1580px;
+      margin: 0 auto;
+      padding: 12px 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    /* Card Surface */
+    .card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    }
+
+    .mono { font-family: var(--font-mono); }
+    .hidden { display: none !important; }
+
+    /* ==================== HEADER & TOP-LEVEL MODE TABS ==================== */
+    .header-card {
+      padding: 12px 16px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand-block { display: flex; flex-direction: column; gap: 3px; }
+    .badge-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      border: 1px solid var(--border-mid);
+      background: var(--bg-inset);
+      color: var(--text-muted);
+    }
+    .pill-emerald { border-color: rgba(16,185,129,0.4); background: var(--emerald-bg); color: #6ee7b7; }
+    .pill-cyan { border-color: rgba(56,189,248,0.4); background: var(--cyan-bg); color: #7dd3fc; }
+    .pill-amber { border-color: rgba(245,158,11,0.45); background: var(--amber-bg); color: #fcd34d; }
+    .pill-red { border-color: rgba(239,68,68,0.5); background: var(--red-bg); color: #fca5a5; }
+    .pill-violet { border-color: rgba(168,85,247,0.45); background: var(--violet-bg); color: #d8b4fe; }
+
+    .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; }
+    .dot-emerald { background: var(--emerald); box-shadow: 0 0 8px var(--emerald); }
+    .dot-cyan { background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+    .dot-amber { background: var(--amber); box-shadow: 0 0 8px var(--amber); }
+    .dot-violet { background: var(--violet); box-shadow: 0 0 8px var(--violet); }
+    .dot-red { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    h1.app-title {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      color: #f8fafc;
+    }
+    h1.app-title span.accent { color: var(--cyan-bright); }
+    .app-sub { margin: 0; font-size: 11.5px; color: var(--text-muted); }
+
+    /* Two-Tab Top-Level Mode Switcher */
+    .top-tabs {
+      display: inline-flex;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-mid);
+      border-radius: 12px;
+      padding: 4px;
+      gap: 4px;
+    }
+    .tab-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-family: var(--font-sans);
+      font-size: 12.5px;
+      font-weight: 700;
+      padding: 7px 14px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+    .tab-btn:hover { color: #f8fafc; }
+    .tab-btn.active-replay {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.45);
+      color: #6ee7b7;
+      box-shadow: 0 0 12px rgba(16, 185, 129, 0.15);
+    }
+    .tab-btn.active-sandbox {
+      background: rgba(168, 85, 247, 0.22);
+      border-color: rgba(168, 85, 247, 0.5);
+      color: #e9d5ff;
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.18);
+    }
+
+    /* Buttons */
+    .btn {
+      border: 1px solid var(--border-mid);
+      background: #1e293b;
+      color: var(--text-main);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 6px 12px;
+      border-radius: 9px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+    .btn:hover { background: #334155; border-color: #475569; }
+    .btn-primary {
+      background: var(--cyan-bright);
+      border-color: var(--cyan-bright);
+      color: #090e1a;
+      font-weight: 700;
+    }
+    .btn-primary:hover { background: #7dd3fc; border-color: #7dd3fc; }
+    .btn-sm { padding: 4px 10px; font-size: 11px; border-radius: 7px; }
+    .btn-danger {
+      background: var(--red-bg);
+      border-color: rgba(239,68,68,0.5);
+      color: #fca5a5;
+    }
+    .btn-danger:hover { background: rgba(239,68,68,0.28); }
+    .btn-emerald {
+      background: var(--emerald-bg);
+      border-color: rgba(16,185,129,0.45);
+      color: #6ee7b7;
+    }
+    .btn-emerald:hover { background: rgba(16,185,129,0.25); }
+    .btn-amber {
+      background: var(--amber-bg);
+      border-color: rgba(245,158,11,0.45);
+      color: #fcd34d;
+    }
+    .btn-amber:hover { background: rgba(245,158,11,0.25); }
+    .btn-cyan {
+      background: var(--cyan-bg);
+      border-color: rgba(6,182,212,0.45);
+      color: #67e8f9;
+    }
+    .btn-cyan:hover { background: rgba(6,182,212,0.25); }
+    .btn-violet {
+      background: var(--violet-bg);
+      border-color: rgba(168,85,247,0.45);
+      color: #d8b4fe;
+    }
+    .btn-violet:hover { background: rgba(168,85,247,0.28); }
+
+    /* ==================== KPI GRID ==================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(6, minmax(0, 1fr));
+      gap: 10px;
+    }
+    .kpi-card {
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      padding: 10px 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .kpi-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+    .kpi-val {
+      font-family: var(--font-mono);
+      font-size: 20px;
+      font-weight: 800;
+      color: #f8fafc;
+      line-height: 1.2;
+    }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); }
+
+    /* ==================== CONTROL DECKS (REPLAY & SANDBOX) ==================== */
+    .deck-card {
+      padding: 12px 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .deck-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .deck-divider {
+      border-top: 1px solid var(--border-subtle);
+      padding-top: 9px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .segmented {
+      display: inline-flex;
+      background: var(--bg-inset);
+      border: 1px solid var(--border-mid);
+      border-radius: 9px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .seg-btn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+    }
+    .seg-btn:hover { color: #fff; }
+    .seg-btn.active-green {
+      background: var(--emerald-bg);
+      border-color: rgba(16,185,129,0.45);
+      color: #6ee7b7;
+    }
+    .seg-btn.active-red {
+      background: var(--red-bg);
+      border-color: rgba(239,68,68,0.5);
+      color: #fca5a5;
+    }
+    .seg-btn.active-cyan {
+      background: var(--cyan-bg);
+      border-color: rgba(56,189,248,0.5);
+      color: #7dd3fc;
+    }
+
+    /* Timeline Slider */
+    .scrubber-wrap { flex: 1; min-width: 240px; position: relative; padding: 0 4px; }
+    .phase-track {
+      position: relative;
+      height: 7px;
+      border-radius: 999px;
+      background: #1e293b;
+      overflow: hidden;
+      margin-bottom: -13px;
+      pointer-events: none;
+    }
+    input[type="range"].timeline-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 100%;
+      background: transparent;
+      position: relative;
+      z-index: 2;
+      cursor: pointer;
+      margin: 0;
+    }
+    input[type="range"].timeline-slider::-webkit-slider-runnable-track {
+      height: 7px;
+      border-radius: 999px;
+      background: transparent;
+    }
+    input[type="range"].timeline-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--cyan-bright);
+      border: 2px solid var(--bg-app);
+      margin-top: -5px;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+    }
+    input[type="range"].timeline-slider::-moz-range-thumb {
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      background: var(--cyan-bright);
+      border: 2px solid var(--bg-app);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.75);
+    }
+    .scrubber-ticks {
+      display: flex;
+      justify-content: space-between;
+      font-family: var(--font-mono);
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-top: 2px;
+    }
+
+    /* Sandbox Control Grid */
+    .sandbox-grid {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 12px;
+    }
+    .sandbox-group {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 11px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .group-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .flow-toggles {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+    }
+    .flow-btn {
+      text-align: left;
+      background: #111827;
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 7px 10px;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      color: var(--text-muted);
+    }
+    .flow-btn:hover { border-color: var(--border-mid); }
+    .flow-btn .f-title { font-size: 11.5px; font-weight: 700; color: #e2e8f0; display: flex; align-items: center; gap: 6px; }
+    .flow-btn .f-meta { font-size: 10px; font-family: var(--font-mono); color: var(--text-dim); margin-top: 2px; }
+    .flow-btn .f-state { font-size: 10px; font-family: var(--font-mono); font-weight: 700; padding: 2px 6px; border-radius: 5px; background: #1e293b; color: var(--text-dim); }
+    .flow-btn.on-green { border-color: rgba(16,185,129,0.55); background: rgba(16,185,129,0.1); }
+    .flow-btn.on-green .f-state { background: var(--emerald-bg); color: #6ee7b7; }
+    .flow-btn.on-blue { border-color: rgba(6,182,212,0.55); background: rgba(6,182,212,0.1); }
+    .flow-btn.on-blue .f-state { background: var(--cyan-bg); color: #67e8f9; }
+    .flow-btn.on-amber { border-color: rgba(245,158,11,0.55); background: rgba(245,158,11,0.1); }
+    .flow-btn.on-amber .f-state { background: var(--amber-bg); color: #fcd34d; }
+    .flow-btn.on-violet { border-color: rgba(168,85,247,0.55); background: rgba(168,85,247,0.12); }
+    .flow-btn.on-violet .f-state { background: var(--violet-bg); color: #d8b4fe; }
+
+    .kill-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 7px;
+    }
+    .kill-btn {
+      background: #111827;
+      border: 1px solid var(--border-mid);
+      border-radius: 9px;
+      padding: 8px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      color: var(--text-main);
+      transition: all 0.14s ease;
+    }
+    .kill-btn:hover { border-color: var(--red); background: rgba(239,68,68,0.08); }
+    .kill-btn .k-id { font-family: var(--font-mono); font-size: 13px; font-weight: 800; }
+    .kill-btn .k-plane { font-size: 9.5px; color: var(--text-dim); }
+    .kill-btn .k-status { font-family: var(--font-mono); font-size: 9.5px; font-weight: 700; color: #6ee7b7; }
+    .kill-btn.killed {
+      border-color: var(--red);
+      background: rgba(239, 68, 68, 0.18);
+      box-shadow: 0 0 12px rgba(239, 68, 68, 0.25);
+    }
+    .kill-btn.killed .k-status { color: #fca5a5; }
+
+    /* ==================== MAIN WORKSPACE (TOPOLOGY + INSPECTOR) ==================== */
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 2.15fr 1fr;
+      gap: 12px;
+      align-items: stretch;
+    }
+    .topo-card {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-title { margin: 0; font-size: 13.5px; font-weight: 700; color: #f8fafc; }
+    .card-sub { margin: 0; font-size: 11px; color: var(--text-muted); }
+
+    .svg-frame {
+      background: #070c18;
+      border: 1px solid var(--border-subtle);
+      border-radius: 12px;
+      overflow: hidden;
+      width: 100%;
+    }
+    svg#fatTreeSvg {
+      display: block;
+      width: 100%;
+      height: auto;
+      user-select: none;
+    }
+    .topo-node { cursor: pointer; transition: filter 0.15s ease; }
+    .topo-node:hover { filter: brightness(1.22); }
+
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+    .legend-items { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+    .legend-item { display: inline-flex; align-items: center; gap: 5px; }
+
+    /* Right Sidebar */
+    .sidebar-col {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .inspector-card { padding: 14px; display: flex; flex-direction: column; gap: 10px; }
+    .insp-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border-subtle);
+      padding-bottom: 9px;
+      gap: 8px;
+    }
+    .insp-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 8px;
+      background: var(--cyan-bg);
+      color: var(--cyan-bright);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      font-weight: 800;
+      flex-shrink: 0;
+    }
+    .insp-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .insp-box {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 8px 10px;
+    }
+    .insp-box.full { grid-column: span 2; }
+    .insp-lbl {
+      font-size: 9.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--text-dim);
+      margin-bottom: 3px;
+    }
+    .insp-val { font-size: 12px; font-weight: 600; color: #e2e8f0; }
+
+    /* Table */
+    .summary-card { padding: 14px; flex: 1; display: flex; flex-direction: column; gap: 8px; }
+    table.bench-table { width: 100%; border-collapse: collapse; font-size: 11px; }
+    table.bench-table th {
+      text-align: left;
+      padding: 5px 4px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+    table.bench-table td {
+      padding: 5px 4px;
+      border-bottom: 1px solid rgba(31, 41, 55, 0.65);
+    }
+    table.bench-table th.right, table.bench-table td.right { text-align: right; }
+
+    /* ==================== BOTTOM ROW: CHARTS + OPENFLOW CONSOLE ==================== */
+    .bottom-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1.15fr;
+      gap: 12px;
+    }
+    .chart-card, .console-card {
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .canvas-box {
+      height: 185px;
+      background: #070c18;
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 4px;
+      position: relative;
+    }
+    .canvas-box canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+      cursor: crosshair;
+    }
+    .console-box {
+      height: 185px;
+      background: var(--bg-console);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 8px 10px;
+      overflow-y: auto;
+      font-family: var(--font-mono);
+      font-size: 11px;
+      line-height: 1.45;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .console-box::-webkit-scrollbar { width: 6px; }
+    .console-box::-webkit-scrollbar-track { background: #0b1120; }
+    .console-box::-webkit-scrollbar-thumb { background: #334155; border-radius: 99px; }
+    .log-row {
+      display: flex;
+      gap: 6px;
+      border-bottom: 1px solid rgba(30, 41, 59, 0.5);
+      padding-bottom: 4px;
+    }
+    .log-row:last-child { border-bottom: 0; }
+
+    /* ==================== MODAL ==================== */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.75);
+      backdrop-filter: blur(4px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 100;
+    }
+    .modal-box {
+      width: 100%;
+      max-width: 500px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-mid);
+      border-radius: 16px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
+    }
+    .file-drop {
+      background: var(--bg-inset);
+      border: 1px solid var(--border-subtle);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .file-drop label { font-size: 12px; font-weight: 600; }
+    .file-drop input { font-size: 11.5px; color: var(--text-muted); }
+
+    /* ==================== SVG ANIMATIONS ==================== */
+    @keyframes pulseRedGlow {
+      0%, 100% { stroke-opacity: 1; filter: drop-shadow(0 0 6px rgba(239, 68, 68, 0.95)); }
+      50% { stroke-opacity: 0.45; filter: drop-shadow(0 0 13px rgba(239, 68, 68, 1)); }
+    }
+    .link-congested { animation: pulseRedGlow 0.75s ease-in-out infinite; }
+
+    @keyframes controlDash { to { stroke-dashoffset: -24; } }
+    .ctrl-flow { animation: controlDash 1.4s linear infinite; }
+
+    @keyframes softBlink { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+    .badge-pulse { animation: softBlink 1s ease-in-out infinite; }
+
+    /* Text colors */
+    .c-emerald { color: #34d399; }
+    .c-cyan { color: #38bdf8; }
+    .c-amber { color: #fbbf24; }
+    .c-violet { color: #c084fc; }
+    .c-red { color: #f87171; }
+    .c-muted { color: var(--text-muted); }
+
+    /* ==================== RESPONSIVE BREAKPOINTS ==================== */
+    @media (max-width: 1180px) {
+      .kpi-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .workspace-grid { grid-template-columns: 1fr; }
+      .bottom-grid { grid-template-columns: 1fr; }
+      .sandbox-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 680px) {
+      .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .flow-toggles { grid-template-columns: 1fr; }
+      .kill-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+
+    <!-- ==================== HEADER & TWO-TAB MODE SWITCHER ==================== -->
+    <header class="card header-card">
+      <div class="brand-block">
+        <div class="badge-row">
+          <span class="pill pill-emerald"><span class="dot dot-emerald"></span>SDN NOC VISUALIZER</span>
+          <span id="datasetSourceBadge" class="pill pill-cyan">Verified Ch. 4 Dataset (Mininet + Ryu OF 1.3)</span>
+        </div>
+        <h1 class="app-title">
+          Dynamic Energy-Aware SDN &amp; QoS Visualizer <span class="accent">(4-Pod Fat-Tree)</span>
+        </h1>
+        <p class="app-sub">
+          Muhammad Fakhurrazi Bin Yahaya (2024258292) &middot; Bachelor of Computer Science (Hons.) Computer Networks, UiTM
+        </p>
+      </div>
+
+      <!-- Two-Tab Mode Switcher -->
+      <div class="top-tabs" role="tablist" aria-label="Application Mode">
+        <button id="tabReplay" type="button" class="tab-btn active-replay" role="tab" aria-selected="true">
+          <span class="dot dot-emerald"></span>
+          Thesis Replay (Verified Ch. 4 Data)
+        </button>
+        <button id="tabSandbox" type="button" class="tab-btn" role="tab" aria-selected="false">
+          <span class="dot dot-violet"></span>
+          4-Core Sandbox &amp; Failover (Future Work)
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== LIVE KPI BAR ==================== -->
+    <section class="kpi-grid" aria-label="Live Performance Telemetry">
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span>Active Switches</span>
+          <span id="kpiSleepBadge" class="mono c-muted">15 asleep</span>
+        </div>
+        <div id="kpiSwitchVal" class="kpi-val">5 / 20</div>
+        <div id="kpiLinkSub" class="kpi-sub mono c-cyan">8 / 48 active links</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span>Simulated Power</span>
+          <span id="kpiModeBadge" class="mono c-emerald">SLEEP</span>
+        </div>
+        <div id="kpiPowerVal" class="kpi-val">974 <span style="font-size:12px;font-weight:500;color:var(--text-muted)">units</span></div>
+        <div id="kpiPowerSub" class="kpi-sub c-emerald">vs 4,664 Baseline (-79.1%)</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span>Energy Saved (PES)</span>
+          <span id="kpiPesAvgBadge" class="mono c-muted">Avg 74.67%</span>
+        </div>
+        <div id="kpiPesVal" class="kpi-val c-emerald">79.12%</div>
+        <div id="kpiPesSub" class="kpi-sub">Baseline: 0.00% PES</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span id="kpiCard4Title">Scapy Priority Delay</span>
+          <span id="kpiCard4Badge" class="mono c-cyan">DSCP 46</span>
+        </div>
+        <div id="kpiCard4Val" class="kpi-val c-cyan">7.58 ms</div>
+        <div id="kpiCard4Sub" class="kpi-sub c-emerald">-93.58% vs 118.03 ms Base</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span id="kpiCard5Title">Priority PDR</span>
+          <span id="kpiCard5Badge" class="mono c-muted">3,000 pkts</span>
+        </div>
+        <div id="kpiCard5Val" class="kpi-val c-emerald">100.00%</div>
+        <div id="kpiCard5Sub" class="kpi-sub c-emerald">0 lost (Base: 1,336 lost)</div>
+      </div>
+
+      <div class="kpi-card">
+        <div class="kpi-top">
+          <span id="kpiCard6Title">DSCP 46 Ping RTT</span>
+          <span id="kpiCard6Badge" class="mono c-emerald">0% loss</span>
+        </div>
+        <div id="kpiCard6Val" class="kpi-val">12.86 ms</div>
+        <div id="kpiCard6Sub" class="kpi-sub">Avg 22.50 ms &middot; Pkt1 157.25 ms</div>
+      </div>
+    </section>
+
+    <!-- ==================== MODE 1: THESIS REPLAY CONTROL DECK ==================== -->
+    <section id="deckReplay" class="card deck-card">
+      <div class="deck-row">
+        <!-- Play / Reset / Time -->
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button id="btnPlayPause" type="button" class="btn btn-primary" style="min-width:86px;">&#9654; Play</button>
+          <button id="btnResetTime" type="button" class="btn">Reset</button>
+          <span class="pill mono" style="padding:5px 10px;color:#7dd3fc;">
+            <span id="timeReadout">t = 16.0s</span>&nbsp;/&nbsp;<span id="maxTimeReadout" style="color:var(--text-dim)">104s</span>
+          </span>
+          <span id="phasePill" class="pill pill-emerald">Phase 1: Low Load (SLEEP)</span>
+        </div>
+
+        <!-- Baseline vs Proposed Toggle -->
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <div class="segmented" role="group" aria-label="Controller Mode">
+            <button id="btnModeProposed" type="button" class="seg-btn active-green">Proposed Energy-Aware QoS</button>
+            <button id="btnModeBaseline" type="button" class="seg-btn">Baseline SDN (All Awake)</button>
+          </div>
+          <button id="btnOpenCsvModal" type="button" class="btn">Upload Custom CSV</button>
+          <button id="btnQuickResetData" type="button" class="btn btn-amber hidden">Reset to Thesis Data</button>
+        </div>
+      </div>
+
+      <!-- Scrubber + Speed -->
+      <div class="deck-row">
+        <div class="scrubber-wrap">
+          <div class="phase-track">
+            <div style="position:absolute;top:0;bottom:0;left:3.8%;width:38.5%;background:rgba(16,185,129,0.25);"></div>
+            <div style="position:absolute;top:0;bottom:0;left:42.3%;width:23.1%;background:rgba(245,158,11,0.4);"></div>
+            <div style="position:absolute;top:0;bottom:0;left:67.3%;width:32.7%;background:rgba(16,185,129,0.25);"></div>
+          </div>
+          <input id="timelineSlider" type="range" min="0" max="104" step="0.2" value="16" class="timeline-slider" aria-label="Experiment Timeline" />
+          <div class="scrubber-ticks">
+            <span>0s (Init)</span>
+            <span>16s (Ph1 Sleep)</span>
+            <span class="c-amber" style="font-weight:700;">44s–68s (Ph2 Spike &amp; Fast Lane)</span>
+            <span>72s (Ph3 Recovery)</span>
+            <span>104s</span>
+          </div>
+        </div>
+
+        <div class="segmented" aria-label="Playback Speed">
+          <button type="button" data-speed="0.25" class="seg-btn speed-btn mono">0.25x</button>
+          <button type="button" data-speed="0.5" class="seg-btn speed-btn mono">0.5x</button>
+          <button type="button" data-speed="1" class="seg-btn speed-btn mono active-cyan">1x</button>
+          <button type="button" data-speed="2" class="seg-btn speed-btn mono">2x</button>
+        </div>
+      </div>
+
+      <!-- 5 One-Click Viva Phase Jump Buttons -->
+      <div class="deck-divider">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <span class="mono" style="font-size:10.5px;color:var(--text-dim);font-weight:700;text-transform:uppercase;margin-right:4px;">Viva Quick Jump:</span>
+          <button type="button" data-jump="0" class="btn btn-sm jump-btn">Init (0s)</button>
+          <button type="button" data-jump="16" class="btn btn-sm btn-emerald jump-btn">Phase 1: Sleep (16s)</button>
+          <button type="button" data-jump="44" class="btn btn-sm btn-amber jump-btn">Pkt 1 Wake-Up (44s)</button>
+          <button type="button" data-jump="50" class="btn btn-sm btn-cyan jump-btn">Phase 2: Congestion (50s)</button>
+          <button type="button" data-jump="72" class="btn btn-sm btn-emerald jump-btn">Phase 3: Recovery (72s)</button>
+        </div>
+        <span class="mono" style="font-size:10.5px;color:var(--text-dim);">Spacebar: Play/Pause &middot; Strictly C1 &amp; C3 (Ch. 4)</span>
+      </div>
+    </section>
+
+    <!-- ==================== MODE 2: 4-CORE SANDBOX & FAILOVER DECK ==================== -->
+    <section id="deckSandbox" class="card deck-card hidden">
+      <div class="sandbox-grid">
+        <!-- 4 Independent Traffic Flows -->
+        <div class="sandbox-group">
+          <div class="group-title">
+            <span>4 Independent Multi-Pod Traffic Flows (ECMP &amp; Multi-Class QoS)</span>
+            <span class="mono c-cyan">Click to toggle flows</span>
+          </div>
+          <div class="flow-toggles">
+            <button id="toggleFlow1" type="button" class="flow-btn on-green">
+              <div>
+                <div class="f-title"><span class="dot dot-emerald"></span>Flow 1: Pod 1&rarr;4 Routine</div>
+                <div class="f-meta">H1&rarr;E1&rarr;A1&rarr;C1&rarr;A7&rarr;E8&rarr;H16 (2.2M)</div>
+              </div>
+              <span class="f-state">ON</span>
+            </button>
+            <button id="toggleFlow2" type="button" class="flow-btn on-blue">
+              <div>
+                <div class="f-title"><span class="dot dot-cyan"></span>Flow 2: Pod 1&rarr;4 DSCP 46</div>
+                <div class="f-meta">H2&rarr;E1&rarr;A2&rarr;C3&rarr;A8&rarr;E8&rarr;H15 (4.8M)</div>
+              </div>
+              <span class="f-state">ON</span>
+            </button>
+            <button id="toggleFlow3" type="button" class="flow-btn">
+              <div>
+                <div class="f-title"><span class="dot dot-amber"></span>Flow 3: Pod 2&rarr;3 Routine</div>
+                <div class="f-meta">H5&rarr;E3&rarr;A3&rarr;C2&rarr;A5&rarr;E6&rarr;H12 (3.5M)</div>
+              </div>
+              <span class="f-state">OFF</span>
+            </button>
+            <button id="toggleFlow4" type="button" class="flow-btn">
+              <div>
+                <div class="f-title"><span class="dot dot-violet"></span>Flow 4: Pod 2&rarr;3 DSCP 34 Video</div>
+                <div class="f-meta">H6&rarr;E3&rarr;A4&rarr;C4&rarr;A6&rarr;E6&rarr;H11 (5.2M)</div>
+              </div>
+              <span class="f-state">OFF</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 4 Core Switch Kill Switches -->
+        <div class="sandbox-group">
+          <div class="group-title">
+            <span>Core Switch Failover (Kill Switches)</span>
+            <span class="mono c-red">Left: C1/C2 &middot; Right: C3/C4</span>
+          </div>
+          <div class="kill-grid">
+            <button id="killC1" type="button" class="kill-btn" data-core="C1">
+              <span class="k-id">C1</span>
+              <span class="k-plane">Left Plane</span>
+              <span class="k-status">ONLINE</span>
+            </button>
+            <button id="killC2" type="button" class="kill-btn" data-core="C2">
+              <span class="k-id">C2</span>
+              <span class="k-plane">Left Plane</span>
+              <span class="k-status">ONLINE</span>
+            </button>
+            <button id="killC3" type="button" class="kill-btn" data-core="C3">
+              <span class="k-id">C3</span>
+              <span class="k-plane">Right Plane</span>
+              <span class="k-status">ONLINE</span>
+            </button>
+            <button id="killC4" type="button" class="kill-btn" data-core="C4">
+              <span class="k-id">C4</span>
+              <span class="k-plane">Right Plane</span>
+              <span class="k-status">ONLINE</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- One-Click Sandbox Presets -->
+      <div class="deck-divider">
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;">
+          <span class="mono" style="font-size:10.5px;color:var(--text-dim);font-weight:700;text-transform:uppercase;margin-right:4px;">Sandbox Presets:</span>
+          <button id="presetQuiet" type="button" class="btn btn-sm btn-emerald">Quiet Night (1 Core: C1)</button>
+          <button id="presetAll4" type="button" class="btn btn-sm btn-violet">All 4 Cores Active (ECMP Multi-Pod)</button>
+          <button id="presetFailC3" type="button" class="btn btn-sm btn-danger">Demo C3 Failover &rarr; C4</button>
+          <button id="presetFailC1" type="button" class="btn btn-sm btn-amber">Demo C1 Failover &rarr; C2</button>
+        </div>
+        <span id="sandboxActiveCoresBadge" class="pill pill-cyan mono">Active Cores: C1, C3</span>
+      </div>
+    </section>
+
+    <!-- ==================== MAIN WORKSPACE: 20-SWITCH SVG + INSPECTOR ==================== -->
+    <section class="workspace-grid">
+      <!-- Interactive 4-Pod Fat-Tree SVG -->
+      <div class="card topo-card">
+        <div class="card-header">
+          <div>
+            <h2 class="card-title">4-Pod Fat-Tree Data Center Topology <span class="mono" style="font-size:11px;color:var(--text-dim);font-weight:500;">(20 OVS &middot; 48 Links &middot; 16 Hosts)</span></h2>
+            <p class="card-sub">Click any switch to inspect state, power draw, ports &amp; flow rules (or kill/restore Core C1–C4 in Sandbox mode).</p>
+          </div>
+          <span id="canvasStatusBanner" class="pill pill-emerald mono">SLEEP MODE &middot; 5/20 Switches &middot; 974 units (79.1% PES)</span>
+        </div>
+
+        <div class="svg-frame">
+          <svg id="fatTreeSvg" viewBox="0 0 1000 540" role="img" aria-label="Interactive 4-Pod Fat-Tree SDN Topology">
+            <defs>
+              <filter id="glowGreen" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="2.5" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+              <filter id="glowCyan" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="2.8" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+              <filter id="glowAmber" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="2.6" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+              <filter id="glowViolet" x="-20%" y="-20%" width="140%" height="140%">
+                <feGaussianBlur stdDeviation="2.6" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+              <filter id="glowRed" x="-25%" y="-25%" width="150%" height="150%">
+                <feGaussianBlur stdDeviation="3.2" result="blur" />
+                <feMerge><feMergeNode in="blur" /><feMergeNode in="SourceGraphic" /></feMerge>
+              </filter>
+              <pattern id="nocGrid" width="28" height="28" patternUnits="userSpaceOnUse">
+                <path d="M 28 0 L 0 0 0 28" fill="none" stroke="#1e293b" stroke-width="0.6" stroke-opacity="0.45" />
+              </pattern>
+            </defs>
+            <rect x="0" y="0" width="1000" height="540" fill="url(#nocGrid)" />
+            <g id="layerPodBoxes"></g>
+            <g id="layerLinks"></g>
+            <g id="layerPackets"></g>
+            <g id="layerNodes"></g>
+            <g id="layerOverlays"></g>
+          </svg>
+        </div>
+
+        <div class="legend-bar">
+          <div class="legend-items">
+            <span class="legend-item"><span class="dot dot-emerald"></span>C1 Green Path</span>
+            <span class="legend-item"><span class="dot dot-cyan"></span>C3 DSCP 46 Fast Lane</span>
+            <span class="legend-item"><span class="dot dot-amber"></span>C2 Multi-Pod</span>
+            <span class="legend-item"><span class="dot dot-violet"></span>C4 Video QoS</span>
+            <span class="legend-item"><span style="width:10px;height:10px;border:1px dashed #64748b;border-radius:2px;display:inline-block;"></span>Sleep (0u)</span>
+            <span class="legend-item"><span class="dot dot-red"></span>Congested / Failed</span>
+          </div>
+          <span class="mono" style="font-size:10px;color:var(--text-dim);">TCLink: 10 Mbps &middot; 1 ms &middot; 100-pkt queue</span>
+        </div>
+      </div>
+
+      <!-- Right Sidebar: Switch Inspector + Verified Benchmark Summary -->
+      <div class="sidebar-col">
+        <div class="card inspector-card">
+          <div class="insp-head">
+            <div style="display:flex;align-items:center;gap:9px;">
+              <div id="inspIcon" class="insp-icon">E1</div>
+              <div>
+                <h3 id="inspTitle" class="card-title">Switch E1 (Edge)</h3>
+                <p id="inspSubtitle" class="card-sub">Pod 1 &middot; Open vSwitch</p>
+              </div>
+            </div>
+            <span id="inspStateBadge" class="pill pill-emerald mono">ACTIVE</span>
+          </div>
+
+          <div class="insp-grid">
+            <div class="insp-box">
+              <div class="insp-lbl">Layer / Pod</div>
+              <div id="inspLayerPod" class="insp-val">Edge &middot; Pod 1</div>
+            </div>
+            <div class="insp-box">
+              <div class="insp-lbl">Power Draw</div>
+              <div id="inspPower" class="insp-val mono c-emerald">118 units</div>
+            </div>
+            <div class="insp-box full">
+              <div class="insp-lbl">Connected Active Ports</div>
+              <div id="inspPorts" class="insp-val mono c-cyan" style="font-size:11px;font-weight:500;">e1-p1(H1), e1-p2(H2), e1-p3(A1 UP)</div>
+            </div>
+            <div class="insp-box full">
+              <div class="insp-lbl">OpenFlow Rules &amp; Role</div>
+              <div id="inspRole" style="font-size:11.5px;color:#cbd5e1;line-height:1.4;">Polled every 2s by Ryu.</div>
+            </div>
+          </div>
+
+          <!-- Sandbox Core Fail/Restore Action Button (only visible for C1-C4 in Sandbox mode) -->
+          <div id="inspSandboxAction" class="hidden">
+            <button id="btnInspKillToggle" type="button" class="btn btn-danger" style="width:100%;">
+              Simulate Core Switch Failure
+            </button>
+          </div>
+
+          <!-- Quick Inspect Chips -->
+          <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;">
+            <span class="mono" style="font-size:10px;color:var(--text-dim);margin-right:2px;">Inspect:</span>
+            <button type="button" data-select="RYU" class="btn btn-sm btn-violet quick-sel">Ryu</button>
+            <button type="button" data-select="C1" class="btn btn-sm quick-sel">C1</button>
+            <button type="button" data-select="C2" class="btn btn-sm quick-sel">C2</button>
+            <button type="button" data-select="C3" class="btn btn-sm quick-sel">C3</button>
+            <button type="button" data-select="C4" class="btn btn-sm quick-sel">C4</button>
+            <button type="button" data-select="E1" class="btn btn-sm quick-sel">E1</button>
+          </div>
+        </div>
+
+        <!-- Chapter 4 Verified Benchmark Table -->
+        <div class="card summary-card">
+          <div class="card-header">
+            <h3 class="card-title">Chapter 4 Verified Summary</h3>
+            <span class="pill mono" style="font-size:10px;">Table 4.1</span>
+          </div>
+          <table class="bench-table">
+            <thead>
+              <tr>
+                <th>Metric</th>
+                <th class="c-red">Baseline</th>
+                <th class="c-emerald">Proposed</th>
+                <th class="right c-cyan">Gain</th>
+              </tr>
+            </thead>
+            <tbody class="mono">
+              <tr>
+                <td style="font-family:var(--font-sans);">Avg PES</td>
+                <td class="c-muted">0.00%</td>
+                <td class="c-emerald">74.67%</td>
+                <td class="right c-emerald">+74.67%</td>
+              </tr>
+              <tr>
+                <td style="font-family:var(--font-sans);">Power (Low/Pk)</td>
+                <td class="c-muted">4,664</td>
+                <td>974 / 1520</td>
+                <td class="right c-emerald">-79/-67%</td>
+              </tr>
+              <tr>
+                <td style="font-family:var(--font-sans);">Scapy PDR</td>
+                <td class="c-red">55.47%</td>
+                <td class="c-emerald">100.00%</td>
+                <td class="right c-emerald">+44.53pp</td>
+              </tr>
+              <tr>
+                <td style="font-family:var(--font-sans);">Scapy Latency</td>
+                <td class="c-red">118.03ms</td>
+                <td class="c-cyan">7.58ms</td>
+                <td class="right c-cyan">-93.58%</td>
+              </tr>
+              <tr>
+                <td style="font-family:var(--font-sans);">Ping PDR (15)</td>
+                <td class="c-red">60.00%</td>
+                <td class="c-emerald">100.00%</td>
+                <td class="right c-emerald">0% loss</td>
+              </tr>
+              <tr>
+                <td style="font-family:var(--font-sans);">Ping Avg RTT</td>
+                <td class="c-red">119.54ms</td>
+                <td class="c-cyan">22.50ms</td>
+                <td class="right c-cyan">-81.18%</td>
+              </tr>
+              <tr>
+                <td style="font-family:var(--font-sans);">Steady RTT (2-15)</td>
+                <td class="c-red">114.39ms</td>
+                <td class="c-cyan">12.86ms</td>
+                <td class="right c-cyan">-88.75%</td>
+              </tr>
+            </tbody>
+          </table>
+          <p class="card-sub" style="font-size:10px;margin-top:auto;">
+            Power Model: 118 units/active switch + 48 units/active link. Baseline = 4,664 units.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== BOTTOM ROW: SYNC CHARTS + OPENFLOW CONSOLE ==================== -->
+    <section class="bottom-grid">
+      <div class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Power Consumption Over Time</h3>
+            <p class="card-sub">Baseline (4,664 red dashed) vs Proposed (974 SLEEP / 1,520 FAST_LANE)</p>
+          </div>
+          <span class="mono" style="font-size:10px;color:var(--text-dim);">Click to seek</span>
+        </div>
+        <div class="canvas-box">
+          <canvas id="chartPower"></canvas>
+        </div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-header">
+          <div>
+            <h3 class="card-title">Edge Switch e1 Port Throughput</h3>
+            <p class="card-sub">e1-p3 Green Background vs e1-p4 Blue DSCP 46 (3.0 Mbps threshold)</p>
+          </div>
+          <span class="mono" style="font-size:10px;color:var(--text-dim);">Click to seek</span>
+        </div>
+        <div class="canvas-box">
+          <canvas id="chartThroughput"></canvas>
+        </div>
+      </div>
+
+      <div class="card console-card">
+        <div class="card-header">
+          <div style="display:flex;align-items:center;gap:7px;">
+            <span class="dot dot-violet badge-pulse"></span>
+            <h3 class="card-title">OpenFlow 1.3 Controller Event Log</h3>
+          </div>
+          <span id="consoleModeTag" class="pill pill-emerald mono" style="font-size:10px;">energy_qos_controller.py</span>
+        </div>
+        <div id="openflowConsole" class="console-box"></div>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ==================== CSV UPLOAD MODAL ==================== -->
+  <div id="csvModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="card-header" style="border-bottom:1px solid var(--border-subtle);padding-bottom:10px;">
+        <div>
+          <h3 class="card-title" style="font-size:15px;">Upload Custom Mininet CSV Logs</h3>
+          <p class="card-sub">Replay your own <span class="mono c-cyan">proposed_power_log.csv</span> or <span class="mono c-red">baseline_power_log.csv</span>.</p>
+        </div>
+        <button id="btnCloseCsvModal" type="button" class="btn btn-sm">&times;</button>
+      </div>
+
+      <div class="file-drop">
+        <label for="fileProposedCsv" class="c-emerald">1. Proposed Controller CSV (proposed_power_log.csv)</label>
+        <input id="fileProposedCsv" type="file" accept=".csv,text/csv" />
+      </div>
+      <div class="file-drop">
+        <label for="fileBaselineCsv" class="c-red">2. Baseline Controller CSV (baseline_power_log.csv)</label>
+        <input id="fileBaselineCsv" type="file" accept=".csv,text/csv" />
+      </div>
+      <div style="font-size:11px;color:var(--text-dim);" class="mono">
+        Supported headers: elapsed/time, mode/state, active_switches, active_links, power_units, pes_percent, e1_p3_mbps, e1_p4_mbps
+      </div>
+      <div id="csvStatusMsg" class="pill hidden" style="padding:7px 10px;border-radius:8px;justify-content:flex-start;"></div>
+
+      <div style="display:flex;justify-content:space-between;gap:8px;border-top:1px solid var(--border-subtle);padding-top:10px;">
+        <button id="btnModalResetThesis" type="button" class="btn btn-amber">Reset to Thesis Data</button>
+        <div style="display:flex;gap:8px;">
+          <button id="btnModalCancel" type="button" class="btn">Close</button>
+          <button id="btnApplyCsv" type="button" class="btn btn-primary">Load &amp; Replay</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =========================================================================
+       * 1. VERIFIED THESIS CONSTANTS & DATASET (0s to 104s)
+       * ========================================================================= */
+      const THESIS = {
+        baseline: {
+          power: 4664, avgPes: 0.0, scapyPdr: 55.47, scapyAvgLat: 118.026,
+          scapyMaxLat: 140.919, pingLoss: 40.0, pingAvgRtt: 119.543, pingSteadyRtt: 114.388
+        },
+        proposed: {
+          avgPes: 74.67, scapyPdr: 100.0, scapyAvgLat: 7.581,
+          pingLoss: 0.0, pingAvgRtt: 22.499, pingSteadyRtt: 12.864, pingPkt1Rtt: 157.248
+        }
+      };
+
+      function buildThesisDataset() {
+        const proposed = [];
+        const baseline = [];
+        const p3Profile = {
+          0:0, 2:0, 4:0, 6:0, 8:0, 10:0, 12:0, 14:1.15, 16:2.18, 18:2.18, 20:2.18,
+          22:1.84, 24:2.02, 26:2.18, 28:2.18, 30:2.18, 32:1.98, 34:1.84, 36:2.18,
+          38:2.18, 40:2.18, 42:2.18, 44:5.35, 46:10.0, 48:10.0, 50:10.0, 52:9.96,
+          54:10.0, 56:10.0, 58:10.0, 60:9.98, 62:9.95, 64:9.92, 66:9.98, 68:10.0,
+          70:9.94, 72:7.15, 74:1.92, 76:1.94, 78:2.20, 80:2.19, 82:2.18, 84:2.18,
+          86:2.18, 88:1.74, 90:2.12, 92:2.18, 94:2.18, 96:2.18, 98:1.98, 100:1.86,
+          102:2.18, 104:2.18
+        };
+        const p4Profile = { 44:0.45, 46:4.66, 48:4.74, 50:4.78, 52:4.73, 54:2.45, 56:0.08 };
+
+        for (let t = 0; t <= 104; t += 2) {
+          const p3 = p3Profile[t] !== undefined ? p3Profile[t] : 2.15;
+          const p4 = p4Profile[t] !== undefined ? p4Profile[t] : 0.0;
+          let mode = 'SLEEP', switches = 5, links = 8, power = 974, pes = 79.12;
+          if (t < 4) { mode = 'ALL_AWAKE'; switches = 20; links = 48; power = 4664; pes = 0.0; }
+          else if (t >= 44 && t <= 68) { mode = 'FAST_LANE'; switches = 8; links = 12; power = 1520; pes = 67.41; }
+          proposed.push({ t, mode, switches, links, power, pes, e1_p3: p3, e1_p4: p4 });
+          baseline.push({ t, mode: 'ALL_AWAKE', switches: 20, links: 48, power: 4664, pes: 0.0, e1_p3: p3, e1_p4: 0.0 });
+        }
+        return { proposed, baseline };
+      }
+
+      /* =========================================================================
+       * 2. EXACT 4-POD FAT-TREE TOPOLOGY (20 SWITCHES, 48 LINKS, 16 HOSTS)
+       * ========================================================================= */
+      const POD_CX = [134, 378, 622, 866];
+      const NODES = {
+        RYU: { id:'RYU', layer:'Control Plane', pod:'Global', x:500, y:34,
+          role:'Python Ryu OpenFlow 1.3 controller (127.0.0.1:6653). Polls E1 every 2s, enforces 3.0 Mbps sleep consolidation, wakes backup fast lanes, and handles automatic core failover.' },
+        C1: { id:'C1', layer:'Core', pod:'Core (Left Plane)', x:240, y:118, role:'Primary Left-Plane Core switch (connects A1, A3, A5, A7). Carries consolidated green path in Thesis Replay & Flow 1 in Sandbox.' },
+        C2: { id:'C2', layer:'Core', pod:'Core (Left Plane)', x:413, y:118, role:'Secondary Left-Plane Core switch (connects A1, A3, A5, A7). Sleeps in Thesis Replay; carries Flow 3 & serves as automatic failover for C1 in Sandbox.' },
+        C3: { id:'C3', layer:'Core', pod:'Core (Right Plane)', x:587, y:118, role:'Primary Right-Plane Core switch (connects A2, A4, A6, A8). Wakes on demand for DSCP 46 priority bursts (Flow 2).' },
+        C4: { id:'C4', layer:'Core', pod:'Core (Right Plane)', x:760, y:118, role:'Secondary Right-Plane Core switch (connects A2, A4, A6, A8). Sleeps in Thesis Replay; carries DSCP 34 Video (Flow 4) & serves as automatic failover for C3 in Sandbox.' },
+
+        A1: { id:'A1', layer:'Aggregation', pod:'Pod 1', x:POD_CX[0]-52, y:222, role:'Pod 1 Left Aggregation switch (uplinks to C1, C2; downlinks to E1, E2).' },
+        A2: { id:'A2', layer:'Aggregation', pod:'Pod 1', x:POD_CX[0]+52, y:222, role:'Pod 1 Right Aggregation switch (uplinks to C3, C4; downlinks to E1, E2). Fast-lane wake-up node.' },
+        A3: { id:'A3', layer:'Aggregation', pod:'Pod 2', x:POD_CX[1]-52, y:222, role:'Pod 2 Left Aggregation switch (uplinks to C1, C2; downlinks to E3, E4).' },
+        A4: { id:'A4', layer:'Aggregation', pod:'Pod 2', x:POD_CX[1]+52, y:222, role:'Pod 2 Right Aggregation switch (uplinks to C3, C4; downlinks to E3, E4).' },
+        A5: { id:'A5', layer:'Aggregation', pod:'Pod 3', x:POD_CX[2]-52, y:222, role:'Pod 3 Left Aggregation switch (uplinks to C1, C2; downlinks to E5, E6).' },
+        A6: { id:'A6', layer:'Aggregation', pod:'Pod 3', x:POD_CX[2]+52, y:222, role:'Pod 3 Right Aggregation switch (uplinks to C3, C4; downlinks to E5, E6).' },
+        A7: { id:'A7', layer:'Aggregation', pod:'Pod 4', x:POD_CX[3]-52, y:222, role:'Pod 4 Left Aggregation switch (uplinks to C1, C2; downlinks to E7, E8).' },
+        A8: { id:'A8', layer:'Aggregation', pod:'Pod 4', x:POD_CX[3]+52, y:222, role:'Pod 4 Right Aggregation switch (uplinks to C3, C4; downlinks to E7, E8). Fast-lane wake-up node.' },
+
+        E1: { id:'E1', layer:'Edge', pod:'Pod 1', x:POD_CX[0]-52, y:328, role:'Shared Ingress Edge switch for H1 (iPerf3) & H2 (Scapy DSCP 46). Splits routine traffic (e1-p3) from priority traffic (e1-p4).' },
+        E2: { id:'E2', layer:'Edge', pod:'Pod 1', x:POD_CX[0]+52, y:328, role:'Pod 1 Edge switch serving idle hosts H3 and H4.' },
+        E3: { id:'E3', layer:'Edge', pod:'Pod 2', x:POD_CX[1]-52, y:328, role:'Pod 2 Edge switch serving H5 (Flow 3 Routine) & H6 (Flow 4 DSCP 34 Video).' },
+        E4: { id:'E4', layer:'Edge', pod:'Pod 2', x:POD_CX[1]+52, y:328, role:'Pod 2 Edge switch serving idle hosts H7 and H8.' },
+        E5: { id:'E5', layer:'Edge', pod:'Pod 3', x:POD_CX[2]-52, y:328, role:'Pod 3 Edge switch serving idle hosts H9 and H10.' },
+        E6: { id:'E6', layer:'Edge', pod:'Pod 3', x:POD_CX[2]+52, y:328, role:'Pod 3 Edge switch serving H11 (Flow 4 Video Rx) & H12 (Flow 3 Routine Rx).' },
+        E7: { id:'E7', layer:'Edge', pod:'Pod 4', x:POD_CX[3]-52, y:328, role:'Pod 4 Edge switch serving idle hosts H13 and H14.' },
+        E8: { id:'E8', layer:'Edge', pod:'Pod 4', x:POD_CX[3]+52, y:328, role:'Shared Egress Edge switch for H15 (Scapy/Ping Rx) & H16 (iPerf3 Server).' }
+      };
+
+      const HOSTS = {};
+      ['E1','E2','E3','E4','E5','E6','E7','E8'].forEach((eid, i) => {
+        const edge = NODES[eid];
+        const n1 = i * 2 + 1, n2 = i * 2 + 2;
+        HOSTS['H'+n1] = { id:'H'+n1, ip:`10.0.0.${n1}`, edge:eid, x:edge.x-24, y:422 };
+        HOSTS['H'+n2] = { id:'H'+n2, ip:`10.0.0.${n2}`, edge:eid, x:edge.x+24, y:422 };
+      });
+
+      const LINKS = [];
+      const linkKey = (a, b) => [a, b].sort().join('--');
+      const addLink = (a, b) => LINKS.push({ id: linkKey(a, b), a, b });
+
+      // 16 Core-to-Agg
+      ['C1','C2'].forEach(c => ['A1','A3','A5','A7'].forEach(a => addLink(c, a)));
+      ['C3','C4'].forEach(c => ['A2','A4','A6','A8'].forEach(a => addLink(c, a)));
+      // 16 Agg-to-Edge
+      for (let p = 0; p < 4; p++) {
+        const a1 = `A${p*2+1}`, a2 = `A${p*2+2}`, e1 = `E${p*2+1}`, e2 = `E${p*2+2}`;
+        addLink(a1, e1); addLink(a1, e2); addLink(a2, e1); addLink(a2, e2);
+      }
+      // 16 Edge-to-Host
+      Object.values(HOSTS).forEach(h => addLink(h.edge, h.id));
+
+      const GREEN_SW = new Set(['E1','A1','C1','A7','E8']);
+      const FAST_SW = new Set(['A2','C3','A8']);
+      const GREEN_LK = new Set([
+        linkKey('H1','E1'), linkKey('H2','E1'), linkKey('E1','A1'), linkKey('A1','C1'),
+        linkKey('C1','A7'), linkKey('A7','E8'), linkKey('E8','H15'), linkKey('E8','H16')
+      ]);
+      const FAST_LK = new Set([
+        linkKey('E1','A2'), linkKey('A2','C3'), linkKey('C3','A8'), linkKey('A8','E8')
+      ]);
+
+      const coords = id => NODES[id] || HOSTS[id];
+
+      /* =========================================================================
+       * 3. OPENFLOW EVENTS FOR THESIS REPLAY
+       * ========================================================================= */
+      const REPLAY_EVENTS = {
+        proposed: [
+          { t:0, tag:'INIT', cls:'c-violet', msg:'Ryu OpenFlow 1.3 controller online (127.0.0.1:6653). All 20 OVS switches connected (4,664 units).' },
+          { t:2, tag:'POLL', cls:'c-muted', msg:'OFPPortStatsRequest -> E1. Measured e1-p3 = 0.00 Mbps (< 3.0 Mbps sleep threshold).' },
+          { t:4, tag:'SLEEP', cls:'c-emerald', msg:'OFPPortMod(OFPPC_PORT_DOWN) sent to 15 idle switches (40 links). Power -> 974 units (79.1% PES).' },
+          { t:14, tag:'FLOW', cls:'c-emerald', msg:'Phase 1 Low Load: iPerf3 TCP (H1 -> H16) consolidated on E1-A1-C1-A7-E8 (~2.18 Mbps).' },
+          { t:44, tag:'WAKE', cls:'c-cyan', msg:'OFPT_PACKET_IN on E1: IPv4 DSCP=46 detected! Sending PORT_UP to wake A2, C3, A8 (1,520 units).' },
+          { t:44.5, tag:'L_CP', cls:'c-amber', msg:'Ping Pkt 1 one-time wake-up delay L^CP = 157.248 ms -> High-priority OFPFlowMod rules installed.' },
+          { t:46, tag:'ISOL', cls:'c-cyan', msg:'Traffic isolated: 25M UDP flood saturates e1-p3 (10.0 Mbps) while DSCP 46 flies on e1-p4 (4.8 Mbps).' },
+          { t:50, tag:'QOS', cls:'c-emerald', msg:'Phase 2 QoS: Scapy Avg Latency = 7.581 ms, PDR = 100.00% (0 drops). Ping steady L^DP = 12.864 ms.' },
+          { t:56, tag:'IDLE', cls:'c-violet', msg:'DSCP 46 burst ended (e1-p4 = 0.0 Mbps). Starting 6-second post-spike idle cooldown timer.' },
+          { t:68, tag:'SLEEP', cls:'c-emerald', msg:'6s cooldown expired -> Removed fast-lane rules & sent PORT_DOWN to A2, C3, A8. Power -> 974 units.' },
+          { t:72, tag:'RECV', cls:'c-emerald', msg:'Phase 3 Recovery: UDP flood stopped, e1-p3 back to 2.18 Mbps TCP. Full run Avg PES = 74.67%.' }
+        ],
+        baseline: [
+          { t:0, tag:'INIT', cls:'c-violet', msg:'baseline_controller.py active. All 20 switches & 48 links forced AWAKE (4,664 units, 0.00% PES).' },
+          { t:4, tag:'NO-PM', cls:'c-muted', msg:'Energy consolidation disabled. 15 idle switches remain powered on wasting chassis & port power.' },
+          { t:14, tag:'FLOW', cls:'c-emerald', msg:'Phase 1 Low Load: iPerf3 TCP (H1 -> H16) running at 2.18 Mbps (0.00% PES).' },
+          { t:44, tag:'FLOOD', cls:'c-amber', msg:'Phase 2 Spike: 25M UDP flood + DSCP 46 burst BOTH forced onto shared 10 Mbps uplink e1-p3!' },
+          { t:46, tag:'DROP', cls:'c-red', msg:'ALERT: E1-p3 100-pkt FIFO buffer full! Severe tail-drop packet loss on urgent DSCP 46 traffic.' },
+          { t:50, tag:'CONG', cls:'c-red', msg:'QoS degraded: Scapy latency = 118.026 ms (peak 140.919 ms). 1,336/3,000 pkts dropped (55.47% PDR).' },
+          { t:54, tag:'PING', cls:'c-red', msg:'DSCP 46 Ping hit 40.0% packet loss (6/15 lost). Avg RTT = 119.543 ms (steady 114.388 ms).' },
+          { t:72, tag:'RECV', cls:'c-muted', msg:'Phase 3 Recovery: UDP flood stopped. Power stays flat at 4,664 units (0.00% PES).' }
+        ]
+      };
+
+      /* =========================================================================
+       * 4. APPLICATION STATE
+       * ========================================================================= */
+      const defaultData = buildThesisDataset();
+      const state = {
+        appMode: 'replay', // 'replay' | 'sandbox'
+        replayController: 'proposed', // 'proposed' | 'baseline'
+        t: 16,
+        maxT: 104,
+        playing: false,
+        speed: 1,
+        selectedNode: 'E1',
+        data: { proposed: defaultData.proposed, baseline: defaultData.baseline },
+
+        // Sandbox State
+        sandbox: {
+          flows: { f1: true, f2: true, f3: false, f4: false },
+          failed: { C1: false, C2: false, C3: false, C4: false },
+          logs: [
+            { ts: '00:00', tag: 'INIT', cls: 'c-violet', msg: '4-Core Future Work Sandbox ready. Left Plane = C1/C2, Right Plane = C3/C4.' },
+            { ts: '00:01', tag: 'FLOW', cls: 'c-emerald', msg: 'Flow 1 (Pod 1->4 Routine) active on C1. Flow 2 (DSCP 46) active on C3.' }
+          ]
+        },
+
+        // Animation State
+        packets: [],
+        drops: [],
+        lastFrame: 0,
+        accum: { g: 0, b: 0, a: 0, v: 0, d: 0 }
+      };
+
+      function pushSandboxLog(tag, cls, msg) {
+        const now = new Date();
+        const ts = `${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+        state.sandbox.logs.push({ ts, tag, cls, msg });
+        if (state.sandbox.logs.length > 40) state.sandbox.logs.shift();
+      }
+
+      /* =========================================================================
+       * 5. DOM REFERENCES
+       * ========================================================================= */
+      const $ = id => document.getElementById(id);
+      const dom = {
+        tabReplay: $('tabReplay'), tabSandbox: $('tabSandbox'),
+        deckReplay: $('deckReplay'), deckSandbox: $('deckSandbox'),
+        datasetSourceBadge: $('datasetSourceBadge'),
+
+        kpiSleepBadge: $('kpiSleepBadge'), kpiSwitchVal: $('kpiSwitchVal'), kpiLinkSub: $('kpiLinkSub'),
+        kpiModeBadge: $('kpiModeBadge'), kpiPowerVal: $('kpiPowerVal'), kpiPowerSub: $('kpiPowerSub'),
+        kpiPesAvgBadge: $('kpiPesAvgBadge'), kpiPesVal: $('kpiPesVal'), kpiPesSub: $('kpiPesSub'),
+        kpiCard4Title: $('kpiCard4Title'), kpiCard4Badge: $('kpiCard4Badge'), kpiCard4Val: $('kpiCard4Val'), kpiCard4Sub: $('kpiCard4Sub'),
+        kpiCard5Title: $('kpiCard5Title'), kpiCard5Badge: $('kpiCard5Badge'), kpiCard5Val: $('kpiCard5Val'), kpiCard5Sub: $('kpiCard5Sub'),
+        kpiCard6Title: $('kpiCard6Title'), kpiCard6Badge: $('kpiCard6Badge'), kpiCard6Val: $('kpiCard6Val'), kpiCard6Sub: $('kpiCard6Sub'),
+
+        btnPlayPause: $('btnPlayPause'), btnResetTime: $('btnResetTime'),
+        timeReadout: $('timeReadout'), maxTimeReadout: $('maxTimeReadout'),
+        phasePill: $('phasePill'), timelineSlider: $('timelineSlider'),
+        btnModeProposed: $('btnModeProposed'), btnModeBaseline: $('btnModeBaseline'),
+        btnOpenCsvModal: $('btnOpenCsvModal'), btnQuickResetData: $('btnQuickResetData'),
+
+        toggleFlow1: $('toggleFlow1'), toggleFlow2: $('toggleFlow2'),
+        toggleFlow3: $('toggleFlow3'), toggleFlow4: $('toggleFlow4'),
+        killC1: $('killC1'), killC2: $('killC2'), killC3: $('killC3'), killC4: $('killC4'),
+        presetQuiet: $('presetQuiet'), presetAll4: $('presetAll4'),
+        presetFailC3: $('presetFailC3'), presetFailC1: $('presetFailC1'),
+        sandboxActiveCoresBadge: $('sandboxActiveCoresBadge'),
+
+        canvasStatusBanner: $('canvasStatusBanner'),
+        layerPodBoxes: $('layerPodBoxes'), layerLinks: $('layerLinks'),
+        layerPackets: $('layerPackets'), layerNodes: $('layerNodes'), layerOverlays: $('layerOverlays'),
+
+        inspIcon: $('inspIcon'), inspTitle: $('inspTitle'), inspSubtitle: $('inspSubtitle'),
+        inspStateBadge: $('inspStateBadge'), inspLayerPod: $('inspLayerPod'),
+        inspPower: $('inspPower'), inspPorts: $('inspPorts'), inspRole: $('inspRole'),
+        inspSandboxAction: $('inspSandboxAction'), btnInspKillToggle: $('btnInspKillToggle'),
+
+        chartPower: $('chartPower'), chartThroughput: $('chartThroughput'),
+        openflowConsole: $('openflowConsole'), consoleModeTag: $('consoleModeTag'),
+
+        csvModal: $('csvModal'), btnCloseCsvModal: $('btnCloseCsvModal'),
+        btnModalCancel: $('btnModalCancel'), btnApplyCsv: $('btnApplyCsv'),
+        btnModalResetThesis: $('btnModalResetThesis'),
+        fileProposedCsv: $('fileProposedCsv'), fileBaselineCsv: $('fileBaselineCsv'),
+        csvStatusMsg: $('csvStatusMsg')
+      };
+
+      /* =========================================================================
+       * 6. SVG TOPOLOGY CONSTRUCTION
+       * ========================================================================= */
+      const SVG_NS = 'http://www.w3.org/2000/svg';
+      const svgEl = (tag, attrs = {}) => {
+        const el = document.createElementNS(SVG_NS, tag);
+        for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+        return el;
+      };
+
+      const svgRefs = { links: {}, switches: {}, sleepBadges: {}, failBadges: {}, rings: {} };
+
+      function buildStaticSvg() {
+        dom.layerPodBoxes.innerHTML = '';
+        dom.layerLinks.innerHTML = '';
+        dom.layerNodes.innerHTML = '';
+
+        // Control plane bus
+        dom.layerPodBoxes.appendChild(svgEl('path', {
+          d: 'M 500 54 L 500 82 M 240 82 L 760 82 M 240 82 L 240 103 M 413 82 L 413 103 M 587 82 L 587 103 M 760 82 L 760 103',
+          fill: 'none', stroke: '#a855f7', 'stroke-width': '1.4', 'stroke-dasharray': '5 5', 'stroke-opacity': '0.45', class: 'ctrl-flow'
+        }));
+
+        // Layer labels
+        [{y:122,t:'CORE'},{y:226,t:'AGG'},{y:332,t:'EDGE'},{y:426,t:'HOST'}].forEach(l => {
+          const txt = svgEl('text', { x: 9, y: l.y, fill: '#475569', 'font-size': '9', 'font-weight': '700', 'font-family': 'monospace', 'writing-mode': 'tb' });
+          txt.textContent = l.t;
+          dom.layerPodBoxes.appendChild(txt);
+        });
+
+        // 4 Pod Boxes
+        ['POD 1 (SRC)', 'POD 2 (MULTI-POD)', 'POD 3 (MULTI-POD)', 'POD 4 (DST)'].forEach((name, idx) => {
+          const cx = POD_CX[idx];
+          dom.layerPodBoxes.appendChild(svgEl('rect', {
+            x: cx - 110, y: 178, width: 220, height: 292, rx: 13,
+            fill: '#0f172a', 'fill-opacity': '0.65', stroke: '#1e293b', 'stroke-width': '1.2'
+          }));
+          const lbl = svgEl('text', { x: cx - 98, y: 194, fill: '#64748b', 'font-size': '9.5', 'font-weight': '700', 'font-family': 'monospace' });
+          lbl.textContent = name;
+          dom.layerPodBoxes.appendChild(lbl);
+        });
+
+        // 48 Links
+        LINKS.forEach(l => {
+          const a = coords(l.a), b = coords(l.b);
+          const line = svgEl('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y, stroke: '#334155', 'stroke-width': '1.5', 'stroke-linecap': 'round' });
+          dom.layerLinks.appendChild(line);
+          svgRefs.links[l.id] = line;
+        });
+
+        // Ryu Node
+        const ryu = NODES.RYU;
+        const rg = svgEl('g', { class: 'topo-node' });
+        const rRing = svgEl('rect', { x: ryu.x-132, y: ryu.y-23, width: 264, height: 46, rx: 13, fill: 'none', stroke: '#38bdf8', 'stroke-width': '2', opacity: '0' });
+        const rBox = svgEl('rect', { x: ryu.x-126, y: ryu.y-18, width: 252, height: 36, rx: 10, fill: '#1e1b4b', stroke: '#a855f7', 'stroke-width': '1.8' });
+        const rT1 = svgEl('text', { x: ryu.x, y: ryu.y-2, 'text-anchor': 'middle', fill: '#f5f3ff', 'font-size': '11.5', 'font-weight': '700' });
+        rT1.textContent = 'Ryu SDN Controller (OpenFlow 1.3)';
+        const rT2 = svgEl('text', { x: ryu.x, y: ryu.y+11, 'text-anchor': 'middle', fill: '#c4b5fd', 'font-size': '9.2', 'font-family': 'monospace' });
+        rT2.textContent = '127.0.0.1:6653 · Consolidation, QoS & Failover';
+        rg.append(rRing, rBox, rT1, rT2);
+        rg.addEventListener('click', () => selectNode('RYU'));
+        dom.layerNodes.appendChild(rg);
+        svgRefs.rings.RYU = rRing;
+
+        // 20 Switches
+        Object.values(NODES).forEach(n => {
+          if (n.id === 'RYU') return;
+          const g = svgEl('g', { class: 'topo-node' });
+          const ring = svgEl('rect', { x: n.x-31, y: n.y-19, width: 62, height: 38, rx: 10, fill: 'none', stroke: '#38bdf8', 'stroke-width': '2.2', opacity: '0' });
+          const rect = svgEl('rect', { x: n.x-26, y: n.y-14, width: 52, height: 28, rx: 7, fill: '#1e293b', stroke: '#475569', 'stroke-width': '1.6' });
+          const txt = svgEl('text', { x: n.x, y: n.y+4, 'text-anchor': 'middle', fill: '#f8fafc', 'font-size': '11.5', 'font-weight': '700', 'font-family': 'monospace' });
+          txt.textContent = n.id;
+
+          // Sleep badge (Z)
+          const sBadge = svgEl('g', { opacity: '0' });
+          sBadge.appendChild(svgEl('circle', { cx: n.x+22, cy: n.y-12, r: 7.5, fill: '#0f172a', stroke: '#475569', 'stroke-width': '1' }));
+          const sTxt = svgEl('text', { x: n.x+22, y: n.y-9, 'text-anchor': 'middle', fill: '#94a3b8', 'font-size': '8', 'font-weight': '700', 'font-family': 'monospace' });
+          sTxt.textContent = 'Z';
+          sBadge.appendChild(sTxt);
+
+          // Fail badge (X + OFFLINE)
+          const fBadge = svgEl('g', { opacity: '0' });
+          fBadge.appendChild(svgEl('circle', { cx: n.x+23, cy: n.y-13, r: 9, fill: '#7f1d1d', stroke: '#ef4444', 'stroke-width': '1.5' }));
+          const fX = svgEl('text', { x: n.x+23, y: n.y-9.5, 'text-anchor': 'middle', fill: '#fecaca', 'font-size': '10', 'font-weight': '800', 'font-family': 'monospace' });
+          fX.textContent = 'X';
+          const fLbl = svgEl('text', { x: n.x, y: n.y+25, 'text-anchor': 'middle', fill: '#f87171', 'font-size': '8.5', 'font-weight': '800', 'font-family': 'monospace' });
+          fLbl.textContent = 'OFFLINE';
+          fBadge.append(fX, fLbl);
+
+          g.append(ring, rect, txt, sBadge, fBadge);
+          g.addEventListener('click', () => selectNode(n.id));
+          dom.layerNodes.appendChild(g);
+          svgRefs.switches[n.id] = { rect, txt };
+          svgRefs.sleepBadges[n.id] = sBadge;
+          svgRefs.failBadges[n.id] = fBadge;
+          svgRefs.rings[n.id] = ring;
+        });
+
+        // 16 Hosts with IP labels (10.0.0.1 to 10.0.0.16)
+        Object.values(HOSTS).forEach(h => {
+          const isGreenH = h.id === 'H1' || h.id === 'H16';
+          const isBlueH = h.id === 'H2' || h.id === 'H15';
+          const isAmberH = h.id === 'H5' || h.id === 'H12';
+          const isVioletH = h.id === 'H6' || h.id === 'H11';
+          const col = isGreenH ? '#10b981' : (isBlueH ? '#06b6d4' : (isAmberH ? '#f59e0b' : (isVioletH ? '#a855f7' : '#334155')));
+          const bg = isGreenH ? '#064e3b' : (isBlueH ? '#083344' : (isAmberH ? '#451a03' : (isVioletH ? '#2e1065' : '#111827')));
+
+          const g = svgEl('g');
+          g.appendChild(svgEl('circle', { cx: h.x, cy: h.y, r: 11, fill: bg, stroke: col, 'stroke-width': '1.6' }));
+          const t = svgEl('text', { x: h.x, y: h.y+3.5, 'text-anchor': 'middle', fill: '#f8fafc', 'font-size': '8.5', 'font-weight': '700', 'font-family': 'monospace' });
+          t.textContent = h.id;
+          const ip = svgEl('text', { x: h.x, y: h.y+22, 'text-anchor': 'middle', fill: '#64748b', 'font-size': '7.2', 'font-family': 'monospace' });
+          ip.textContent = h.ip.replace('10.0.0.', '.');
+          g.append(t, ip);
+          dom.layerNodes.appendChild(g);
+        });
+
+        // Bottom IP Legend strip inside SVG
+        const ipNote = svgEl('text', { x: 500, y: 502, 'text-anchor': 'middle', fill: '#64748b', 'font-size': '9.5', 'font-family': 'monospace' });
+        ipNote.textContent = 'Host Subnet: 10.0.0.1/24 (H1) to 10.0.0.16/24 (H16) · Pod 1: H1(iPerf3), H2(DSCP46) · Pod 2: H5(Routine), H6(DSCP34) · Pod 3: H11/H12 · Pod 4: H15/H16';
+        dom.layerPodBoxes.appendChild(ipNote);
+      }
+
+      /* =========================================================================
+       * 7. REPLAY & SANDBOX COMPUTATION ENGINES
+       * ========================================================================= */
+      function getPointAtTime(series, t) {
+        let idx = 0;
+        for (let i = 0; i < series.length; i++) {
+          if (series[i].t <= t) idx = i; else break;
+        }
+        const curr = series[idx], next = series[Math.min(idx + 1, series.length - 1)];
+        const frac = curr === next ? 0 : Math.max(0, Math.min(1, (t - curr.t) / Math.max(0.001, next.t - curr.t)));
+        return {
+          t, mode: curr.mode, switches: curr.switches, links: curr.links, power: curr.power, pes: curr.pes,
+          e1_p3: curr.e1_p3 + (next.e1_p3 - curr.e1_p3) * frac,
+          e1_p4: curr.e1_p4 + (next.e1_p4 - curr.e1_p4) * frac
+        };
+      }
+
+      // Compute Sandbox active routes, failover reroutes, active switches/links, and exact power
+      function computeSandboxState() {
+        const { flows, failed } = state.sandbox;
+        const activeSwitches = new Set();
+        const activeLinks = new Set();
+        const linkColors = {}; // linkId -> color
+        const switchRoles = {}; // swId -> 'ACTIVE' | 'FAST_LANE' | 'AMBER' | 'VIOLET'
+        const activePaths = []; // for packet animation
+
+        let failoverEvents = [];
+        let planeOutages = [];
+        let activeCores = new Set();
+
+        const registerPath = (nodeList, color, swRole, speed) => {
+          for (let i = 0; i < nodeList.length; i++) {
+            const n = nodeList[i];
+            if (NODES[n]) {
+              activeSwitches.add(n);
+              if (!switchRoles[n]) switchRoles[n] = swRole;
+              if (n.startsWith('C')) activeCores.add(n);
+            }
+            if (i < nodeList.length - 1) {
+              const lk = linkKey(nodeList[i], nodeList[i + 1]);
+              activeLinks.add(lk);
+              linkColors[lk] = color;
+            }
+          }
+          activePaths.push({ nodes: nodeList, color, speed });
+        };
+
+        // Flow 1 (Left Plane: C1 primary, C2 failover)
+        if (flows.f1) {
+          if (!failed.C1) {
+            registerPath(['H1','E1','A1','C1','A7','E8','H16'], '#10b981', 'ACTIVE', 0.42);
+          } else if (!failed.C2) {
+            registerPath(['H1','E1','A1','C2','A7','E8','H16'], '#10b981', 'ACTIVE', 0.42);
+            failoverEvents.push('Flow 1 rerouted C1 -> C2');
+          } else {
+            planeOutages.push('Left Plane (C1 & C2) DOWN');
+          }
+        }
+
+        // Flow 2 (Right Plane: C3 primary, C4 failover)
+        if (flows.f2) {
+          if (!failed.C3) {
+            registerPath(['H2','E1','A2','C3','A8','E8','H15'], '#06b6d4', 'FAST_LANE', 0.68);
+          } else if (!failed.C4) {
+            registerPath(['H2','E1','A2','C4','A8','E8','H15'], '#06b6d4', 'FAST_LANE', 0.68);
+            failoverEvents.push('Flow 2 (DSCP 46) rerouted C3 -> C4');
+          } else {
+            planeOutages.push('Right Plane (C3 & C4) DOWN');
+          }
+        }
+
+        // Flow 3 (Left Plane: C2 primary, C1 failover)
+        if (flows.f3) {
+          if (!failed.C2) {
+            registerPath(['H5','E3','A3','C2','A5','E6','H12'], '#f59e0b', 'AMBER', 0.5);
+          } else if (!failed.C1) {
+            registerPath(['H5','E3','A3','C1','A5','E6','H12'], '#f59e0b', 'AMBER', 0.5);
+            failoverEvents.push('Flow 3 rerouted C2 -> C1');
+          } else {
+            if (!planeOutages.includes('Left Plane (C1 & C2) DOWN')) planeOutages.push('Left Plane (C1 & C2) DOWN');
+          }
+        }
+
+        // Flow 4 (Right Plane: C4 primary, C3 failover)
+        if (flows.f4) {
+          if (!failed.C4) {
+            registerPath(['H6','E3','A4','C4','A6','E6','H11'], '#a855f7', 'VIOLET', 0.6);
+          } else if (!failed.C3) {
+            registerPath(['H6','E3','A4','C3','A6','E6','H11'], '#a855f7', 'VIOLET', 0.6);
+            failoverEvents.push('Flow 4 (Video) rerouted C4 -> C3');
+          } else {
+            if (!planeOutages.includes('Right Plane (C3 & C4) DOWN')) planeOutages.push('Right Plane (C3 & C4) DOWN');
+          }
+        }
+
+        // Match Thesis SLEEP link count (8 links for Flow 1 alone: H1-E1, H2-E1, E1-A1, A1-C1, C1-A7, A7-E8, E8-H15, E8-H16)
+        if (flows.f1 && !flows.f2 && !flows.f3 && !flows.f4 && !failed.C1) {
+          activeLinks.add(linkKey('H2','E1'));
+          activeLinks.add(linkKey('E8','H15'));
+        }
+
+        const swCount = activeSwitches.size;
+        const lkCount = activeLinks.size;
+        const power = swCount * 118 + lkCount * 48;
+        const pes = ((4664 - power) / 4664) * 100;
+
+        return {
+          activeSwitches, activeLinks, linkColors, switchRoles, activePaths,
+          swCount, lkCount, power, pes,
+          activeCores: Array.from(activeCores).sort(),
+          failoverEvents, planeOutages
+        };
+      }
+
+      /* =========================================================================
+       * 8. MASTER RENDER UPDATE
+       * ========================================================================= */
+      let lastConsoleKey = '';
+
+      function updateAll() {
+        if (state.appMode === 'replay') renderReplayMode();
+        else renderSandboxMode();
+      }
+
+      function renderReplayMode() {
+        const series = state.replayController === 'proposed' ? state.data.proposed : state.data.baseline;
+        const pt = getPointAtTime(series, state.t);
+        const isProp = state.replayController === 'proposed';
+        const modeUp = String(pt.mode || 'ALL_AWAKE').toUpperCase();
+        const isAllAwake = !isProp || modeUp.includes('AWAKE') || pt.switches >= 18;
+        const isFast = isProp && (modeUp.includes('FAST') || (pt.switches > 5 && pt.switches < 18));
+        const isSleep = isProp && !isAllAwake && !isFast;
+        const inBurst = state.t >= 44 && state.t <= 56.5;
+        const inFlood = state.t >= 44 && state.t <= 72;
+        const inPkt1 = isProp && state.t >= 44 && state.t <= 47.5;
+        const inCooldown = isProp && isFast && state.t > 56.5 && state.t < 68;
+        const isBaseCong = !isProp && inFlood;
+
+        // Timeline & Phase Pill
+        dom.timeReadout.textContent = `t = ${state.t.toFixed(1)}s`;
+        dom.timelineSlider.value = state.t;
+        if (state.t < 4) { dom.phasePill.textContent = 'Init: ALL_AWAKE'; dom.phasePill.className = 'pill pill-amber'; }
+        else if (state.t < 44) { dom.phasePill.textContent = isProp ? 'Phase 1: Low Load (SLEEP)' : 'Phase 1: Low Load (All Awake)'; dom.phasePill.className = isProp ? 'pill pill-emerald' : 'pill'; }
+        else if (state.t <= 56.5) { dom.phasePill.textContent = isProp ? 'Phase 2: DSCP 46 FAST_LANE' : 'Phase 2: QUEUE OVERFLOW'; dom.phasePill.className = isProp ? 'pill pill-cyan' : 'pill pill-red'; }
+        else if (state.t <= 70) { dom.phasePill.textContent = isProp ? 'Phase 2: 6s Idle Cooldown' : 'Phase 2: UDP Saturation'; dom.phasePill.className = isProp ? 'pill pill-violet' : 'pill pill-red'; }
+        else { dom.phasePill.textContent = isProp ? 'Phase 3: Recovery (SLEEP)' : 'Phase 3: Recovery (All Awake)'; dom.phasePill.className = isProp ? 'pill pill-emerald' : 'pill'; }
+
+        // Status Banner
+        if (isBaseCong) {
+          dom.canvasStatusBanner.textContent = 'BASELINE CONGESTED · E1-p3 OVERFLOW (100/100 pkts) · 44.5% DROPS';
+          dom.canvasStatusBanner.className = 'pill pill-red mono badge-pulse';
+        } else if (isFast) {
+          dom.canvasStatusBanner.textContent = `FAST_LANE · ${pt.switches}/20 Switches · ${pt.power} units (${pt.pes.toFixed(1)}% PES)`;
+          dom.canvasStatusBanner.className = 'pill pill-cyan mono';
+        } else if (isSleep) {
+          dom.canvasStatusBanner.textContent = `SLEEP MODE · ${pt.switches}/20 Switches · ${pt.power} units (${pt.pes.toFixed(1)}% PES)`;
+          dom.canvasStatusBanner.className = 'pill pill-emerald mono';
+        } else {
+          dom.canvasStatusBanner.textContent = 'ALL_AWAKE · 20/20 Switches · 4,664 units (0.0% PES)';
+          dom.canvasStatusBanner.className = 'pill pill-amber mono';
+        }
+
+        // KPI Cards
+        dom.kpiSwitchVal.textContent = `${pt.switches} / 20`;
+        dom.kpiSleepBadge.textContent = `${20 - pt.switches} asleep`;
+        dom.kpiLinkSub.textContent = `${pt.links} / 48 active links`;
+        dom.kpiPowerVal.innerHTML = `${Math.round(pt.power).toLocaleString()} <span style="font-size:12px;font-weight:500;color:var(--text-muted)">units</span>`;
+        dom.kpiModeBadge.textContent = isProp ? pt.mode : 'ALL_AWAKE';
+        dom.kpiModeBadge.className = isProp ? (isFast ? 'mono c-cyan' : 'mono c-emerald') : 'mono c-red';
+        dom.kpiPowerSub.textContent = isProp ? `vs 4,664 Base (-${(((4664-pt.power)/4664)*100).toFixed(1)}%)` : '0.0% saved (All 20 awake)';
+        dom.kpiPowerSub.className = isProp ? 'kpi-sub c-emerald' : 'kpi-sub c-red';
+
+        dom.kpiPesAvgBadge.textContent = isProp ? 'Avg 74.67%' : 'Avg 0.00%';
+        dom.kpiPesVal.textContent = `${pt.pes.toFixed(2)}%`;
+        dom.kpiPesVal.className = pt.pes > 0 ? 'kpi-val c-emerald' : 'kpi-val c-red';
+        dom.kpiPesSub.textContent = isProp ? 'Baseline: 0.00% PES' : 'No sleep consolidation';
+
+        dom.kpiCard4Title.textContent = 'Scapy Priority Delay';
+        dom.kpiCard4Badge.textContent = 'DSCP 46';
+        dom.kpiCard4Val.textContent = isProp ? '7.58 ms' : '118.03 ms';
+        dom.kpiCard4Val.className = isProp ? 'kpi-val c-cyan' : 'kpi-val c-red';
+        dom.kpiCard4Sub.textContent = isProp ? '-93.58% vs 118.03 ms Base' : 'Peak 140.92 ms (Queue Full)';
+        dom.kpiCard4Sub.className = isProp ? 'kpi-sub c-emerald' : 'kpi-sub c-red';
+
+        dom.kpiCard5Title.textContent = 'Priority PDR';
+        dom.kpiCard5Badge.textContent = '3,000 pkts';
+        dom.kpiCard5Val.textContent = isProp ? '100.00%' : '55.47%';
+        dom.kpiCard5Val.className = isProp ? 'kpi-val c-emerald' : 'kpi-val c-red';
+        dom.kpiCard5Sub.textContent = isProp ? '3,000/3,000 (0 lost)' : '1,664/3,000 (1,336 lost!)';
+        dom.kpiCard5Sub.className = isProp ? 'kpi-sub c-emerald' : 'kpi-sub c-red';
+
+        dom.kpiCard6Title.textContent = 'DSCP 46 Ping RTT';
+        dom.kpiCard6Badge.textContent = isProp ? '0% loss' : '40% loss';
+        dom.kpiCard6Badge.className = isProp ? 'mono c-emerald' : 'mono c-red';
+        dom.kpiCard6Val.textContent = isProp ? (inPkt1 ? '157.25 ms' : '12.86 ms') : '119.54 ms';
+        dom.kpiCard6Val.className = isProp ? (inPkt1 ? 'kpi-val c-amber' : 'kpi-val c-cyan') : 'kpi-val c-red';
+        dom.kpiCard6Sub.textContent = isProp ? (inPkt1 ? 'Pkt 1 L^CP wake-up spike' : 'Steady L^DP · Avg 22.50 ms') : '6/15 lost · Steady 114.39 ms';
+
+        // Update 48 Links
+        LINKS.forEach(l => {
+          const el = svgRefs.links[l.id];
+          el.classList.remove('link-congested');
+          el.removeAttribute('filter');
+          const isG = GREEN_LK.has(l.id), isF = FAST_LK.has(l.id);
+          const isE1A1 = l.id === linkKey('E1','A1');
+
+          if (isBaseCong && isE1A1) {
+            el.setAttribute('stroke', '#ef4444'); el.setAttribute('stroke-width', '4.2');
+            el.setAttribute('stroke-dasharray', 'none'); el.setAttribute('stroke-opacity', '1');
+            el.classList.add('link-congested');
+          } else if (isBaseCong && isG) {
+            el.setAttribute('stroke', '#f97316'); el.setAttribute('stroke-width', '3');
+            el.setAttribute('stroke-dasharray', 'none'); el.setAttribute('stroke-opacity', '0.95');
+          } else if (isF && isFast) {
+            el.setAttribute('stroke', '#06b6d4'); el.setAttribute('stroke-width', inBurst ? '3.4' : '2.4');
+            el.setAttribute('stroke-dasharray', inCooldown ? '6 4' : 'none'); el.setAttribute('stroke-opacity', '1');
+            el.setAttribute('filter', 'url(#glowCyan)');
+          } else if (isG) {
+            el.setAttribute('stroke', inFlood ? '#f59e0b' : '#10b981'); el.setAttribute('stroke-width', inFlood ? '3.2' : '2.6');
+            el.setAttribute('stroke-dasharray', 'none'); el.setAttribute('stroke-opacity', '0.95');
+            el.setAttribute('filter', 'url(#glowGreen)');
+          } else if (isAllAwake) {
+            el.setAttribute('stroke', '#475569'); el.setAttribute('stroke-width', '1.4');
+            el.setAttribute('stroke-dasharray', 'none'); el.setAttribute('stroke-opacity', '0.6');
+          } else {
+            el.setAttribute('stroke', '#1e293b'); el.setAttribute('stroke-width', '1.1');
+            el.setAttribute('stroke-dasharray', '3 4'); el.setAttribute('stroke-opacity', '0.5');
+          }
+        });
+
+        // Update 20 Switches
+        Object.keys(svgRefs.switches).forEach(id => {
+          let st = 'SLEEP';
+          if (isBaseCong && (id === 'E1' || id === 'A1')) st = 'CONGESTED';
+          else if (isAllAwake) st = GREEN_SW.has(id) ? 'ACTIVE' : 'STANDBY';
+          else if (GREEN_SW.has(id)) st = 'ACTIVE';
+          else if (FAST_SW.has(id) && isFast) st = 'FAST_LANE';
+          applySwitchStyle(id, st);
+        });
+        svgRefs.rings.RYU.setAttribute('opacity', state.selectedNode === 'RYU' ? '1' : '0');
+
+        // Overlays
+        dom.layerOverlays.innerHTML = '';
+        addSvgPill(22, 266, 72, 20, `e1-p3 ${pt.e1_p3.toFixed(1)}M`, isBaseCong ? '#ef4444' : (inFlood ? '#f59e0b' : '#10b981'));
+        addSvgPill(114, 276, 72, 20, `e1-p4 ${pt.e1_p4.toFixed(1)}M`, isFast ? '#06b6d4' : '#475569');
+        if (isBaseCong) addSvgBanner(18, 236, 178, 22, 'QUEUE OVERFLOW (100/100)', '#7f1d1d', '#ef4444', '#fee2e2');
+        if (inPkt1) addSvgBanner(338, 146, 324, 23, 'Pkt 1 Wake-Up L^CP: 157.25 ms -> Steady 12.86 ms', '#451a03', '#f59e0b', '#fde68a');
+        if (inCooldown) {
+          const rem = Math.max(0, Math.min(6, (68 - state.t) * (6 / 11.5)));
+          addSvgBanner(376, 146, 248, 23, `IDLE COOLDOWN: ${rem.toFixed(1)}s -> SLEEP A2,C3,A8`, '#2e1065', '#a855f7', '#e9d5ff');
+        }
+
+        // Inspector, Console & Charts
+        updateInspectorReplay({ pt, isAllAwake, isFast, isBaseCong });
+        updateConsoleReplay();
+        drawPowerChart();
+        drawThroughputChart();
+      }
+
+      function renderSandboxMode() {
+        const sb = computeSandboxState();
+        const { failed } = state.sandbox;
+
+        // Status Banner & Active Cores Badge
+        dom.sandboxActiveCoresBadge.textContent = `Active Cores: ${sb.activeCores.length ? sb.activeCores.join(', ') : 'None'}`;
+        if (sb.planeOutages.length) {
+          dom.canvasStatusBanner.textContent = `OUTAGE: ${sb.planeOutages.join(' · ')}`;
+          dom.canvasStatusBanner.className = 'pill pill-red mono badge-pulse';
+        } else if (sb.failoverEvents.length) {
+          dom.canvasStatusBanner.textContent = `FAILOVER ACTIVE · ${sb.failoverEvents[0]}`;
+          dom.canvasStatusBanner.className = 'pill pill-amber mono';
+        } else {
+          dom.canvasStatusBanner.textContent = `SANDBOX HEALTHY · ${sb.swCount}/20 Switches · ${sb.power} units (${sb.pes.toFixed(1)}% PES)`;
+          dom.canvasStatusBanner.className = 'pill pill-violet mono';
+        }
+
+        // KPI Cards (Live Sandbox Telemetry)
+        dom.kpiSwitchVal.textContent = `${sb.swCount} / 20`;
+        dom.kpiSleepBadge.textContent = `${20 - sb.swCount} asleep/off`;
+        dom.kpiLinkSub.textContent = `${sb.lkCount} / 48 active links`;
+        dom.kpiPowerVal.innerHTML = `${sb.power.toLocaleString()} <span style="font-size:12px;font-weight:500;color:var(--text-muted)">units</span>`;
+        dom.kpiModeBadge.textContent = 'SANDBOX';
+        dom.kpiModeBadge.className = 'mono c-violet';
+        dom.kpiPowerSub.textContent = `vs 4,664 Base (-${sb.pes.toFixed(1)}%)`;
+        dom.kpiPowerSub.className = 'kpi-sub c-emerald';
+
+        dom.kpiPesAvgBadge.textContent = 'Live Dynamic';
+        dom.kpiPesVal.textContent = `${sb.pes.toFixed(2)}%`;
+        dom.kpiPesVal.className = 'kpi-val c-emerald';
+        dom.kpiPesSub.textContent = `${sb.swCount}*118 + ${sb.lkCount}*48`;
+
+        dom.kpiCard4Title.textContent = 'Active Core Switches';
+        dom.kpiCard4Badge.textContent = 'ECMP Pool';
+        dom.kpiCard4Val.textContent = sb.activeCores.length ? sb.activeCores.join(', ') : 'None';
+        dom.kpiCard4Val.className = 'kpi-val c-cyan';
+        dom.kpiCard4Sub.textContent = `${sb.activeCores.length} of 4 cores awake`;
+        dom.kpiCard4Sub.className = 'kpi-sub';
+
+        dom.kpiCard5Title.textContent = 'Failover Status';
+        dom.kpiCard5Badge.textContent = 'Ryu HA';
+        if (sb.planeOutages.length) {
+          dom.kpiCard5Val.textContent = 'OUTAGE'; dom.kpiCard5Val.className = 'kpi-val c-red';
+          dom.kpiCard5Sub.textContent = sb.planeOutages[0]; dom.kpiCard5Sub.className = 'kpi-sub c-red';
+        } else if (sb.failoverEvents.length) {
+          dom.kpiCard5Val.textContent = 'REROUTED'; dom.kpiCard5Val.className = 'kpi-val c-amber';
+          dom.kpiCard5Sub.textContent = sb.failoverEvents[0]; dom.kpiCard5Sub.className = 'kpi-sub c-amber';
+        } else {
+          dom.kpiCard5Val.textContent = 'HEALTHY'; dom.kpiCard5Val.className = 'kpi-val c-emerald';
+          dom.kpiCard5Sub.textContent = 'All active planes nominal'; dom.kpiCard5Sub.className = 'kpi-sub c-emerald';
+        }
+
+        const totalMbps = (state.sandbox.flows.f1 && !(failed.C1 && failed.C2) ? 2.2 : 0)
+          + (state.sandbox.flows.f2 && !(failed.C3 && failed.C4) ? 4.8 : 0)
+          + (state.sandbox.flows.f3 && !(failed.C1 && failed.C2) ? 3.5 : 0)
+          + (state.sandbox.flows.f4 && !(failed.C3 && failed.C4) ? 5.2 : 0);
+        dom.kpiCard6Title.textContent = 'Aggregate Fabric Load';
+        dom.kpiCard6Badge.textContent = '4-Pod';
+        dom.kpiCard6Val.textContent = `${totalMbps.toFixed(1)} Mbps`;
+        dom.kpiCard6Val.className = 'kpi-val';
+        dom.kpiCard6Sub.textContent = `${sb.activePaths.length} active multi-pod flows`;
+
+        // Update 48 Links
+        LINKS.forEach(l => {
+          const el = svgRefs.links[l.id];
+          el.classList.remove('link-congested');
+          el.removeAttribute('filter');
+          const touchesFailed = failed[l.a] || failed[l.b];
+          if (touchesFailed) {
+            el.setAttribute('stroke', '#7f1d1d'); el.setAttribute('stroke-width', '1.4');
+            el.setAttribute('stroke-dasharray', '3 3'); el.setAttribute('stroke-opacity', '0.7');
+          } else if (sb.activeLinks.has(l.id)) {
+            const col = sb.linkColors[l.id] || '#10b981';
+            el.setAttribute('stroke', col); el.setAttribute('stroke-width', '3.0');
+            el.setAttribute('stroke-dasharray', 'none'); el.setAttribute('stroke-opacity', '1');
+          } else {
+            el.setAttribute('stroke', '#1e293b'); el.setAttribute('stroke-width', '1.1');
+            el.setAttribute('stroke-dasharray', '3 4'); el.setAttribute('stroke-opacity', '0.45');
+          }
+        });
+
+        // Update 20 Switches
+        Object.keys(svgRefs.switches).forEach(id => {
+          if (failed[id]) applySwitchStyle(id, 'FAILED');
+          else if (sb.activeSwitches.has(id)) applySwitchStyle(id, sb.switchRoles[id] || 'ACTIVE');
+          else applySwitchStyle(id, 'SLEEP');
+        });
+        svgRefs.rings.RYU.setAttribute('opacity', state.selectedNode === 'RYU' ? '1' : '0');
+
+        // Overlays for Failover Alerts
+        dom.layerOverlays.innerHTML = '';
+        if (sb.planeOutages.length) {
+          addSvgBanner(310, 148, 380, 23, `PLANE OUTAGE: ${sb.planeOutages.join(' & ')}`, '#7f1d1d', '#ef4444', '#fee2e2');
+        } else if (sb.failoverEvents.length) {
+          addSvgBanner(310, 148, 380, 23, `AUTO FAILOVER: ${sb.failoverEvents.join(' | ')}`, '#451a03', '#f59e0b', '#fde68a');
+        }
+
+        // Sync Sandbox Buttons UI
+        syncSandboxControlsUI();
+        updateInspectorSandbox(sb);
+        updateConsoleSandbox();
+        drawPowerChart();
+        drawThroughputChart();
+      }
+
+      function applySwitchStyle(id, st) {
+        const { rect, txt } = svgRefs.switches[id];
+        const sBadge = svgRefs.sleepBadges[id];
+        const fBadge = svgRefs.failBadges[id];
+        rect.removeAttribute('filter');
+        sBadge.setAttribute('opacity', '0');
+        fBadge.setAttribute('opacity', '0');
+
+        const map = {
+          ACTIVE:    { fill:'#064e3b', stroke:'#10b981', w:'2.0', dash:'none', txt:'#d1fae5', flt:'' },
+          FAST_LANE: { fill:'#083344', stroke:'#06b6d4', w:'2.2', dash:'none', txt:'#cffafe', flt:'url(#glowCyan)' },
+          AMBER:     { fill:'#451a03', stroke:'#f59e0b', w:'2.2', dash:'none', txt:'#fef3c7', flt:'url(#glowAmber)' },
+          VIOLET:    { fill:'#2e1065', stroke:'#a855f7', w:'2.2', dash:'none', txt:'#f3e8ff', flt:'url(#glowViolet)' },
+          STANDBY:   { fill:'#1e293b', stroke:'#64748b', w:'1.5', dash:'none', txt:'#cbd5e1', flt:'' },
+          CONGESTED: { fill:'#450a0a', stroke:'#ef4444', w:'2.4', dash:'none', txt:'#fecaca', flt:'url(#glowRed)' },
+          FAILED:    { fill:'#2a0808', stroke:'#ef4444', w:'2.2', dash:'4 3',  txt:'#f87171', flt:'url(#glowRed)' },
+          SLEEP:     { fill:'#0f172a', stroke:'#334155', w:'1.3', dash:'4 3',  txt:'#475569', flt:'' }
+        };
+        const c = map[st] || map.SLEEP;
+        rect.setAttribute('fill', c.fill);
+        rect.setAttribute('stroke', c.stroke);
+        rect.setAttribute('stroke-width', c.w);
+        rect.setAttribute('stroke-dasharray', c.dash);
+        if (c.flt) rect.setAttribute('filter', c.flt);
+        txt.setAttribute('fill', c.txt);
+        if (st === 'SLEEP') sBadge.setAttribute('opacity', '1');
+        if (st === 'FAILED') fBadge.setAttribute('opacity', '1');
+        svgRefs.rings[id].setAttribute('opacity', state.selectedNode === id ? '1' : '0');
+      }
+
+      function addSvgPill(x, y, w, h, label, stroke) {
+        const g = svgEl('g');
+        g.appendChild(svgEl('rect', { x, y, width: w, height: h, rx: 5, fill: '#0b1120', 'fill-opacity': '0.92', stroke, 'stroke-width': '1.2' }));
+        const t = svgEl('text', { x: x+w/2, y: y+13.5, 'text-anchor': 'middle', fill: '#f8fafc', 'font-size': '9', 'font-weight': '700', 'font-family': 'monospace' });
+        t.textContent = label;
+        g.appendChild(t);
+        dom.layerOverlays.appendChild(g);
+      }
+
+      function addSvgBanner(x, y, w, h, label, fill, stroke, txtCol) {
+        const g = svgEl('g');
+        g.appendChild(svgEl('rect', { x, y, width: w, height: h, rx: 6, fill, stroke, 'stroke-width': '1.5' }));
+        const t = svgEl('text', { x: x+w/2, y: y+15, 'text-anchor': 'middle', fill: txtCol, 'font-size': '9.5', 'font-weight': '800', 'font-family': 'monospace' });
+        t.textContent = label;
+        g.appendChild(t);
+        dom.layerOverlays.appendChild(g);
+      }
+
+      function syncSandboxControlsUI() {
+        const { flows, failed } = state.sandbox;
+        const setFlowBtn = (el, on, onCls) => {
+          el.className = `flow-btn ${on ? onCls : ''}`;
+          el.querySelector('.f-state').textContent = on ? 'ON' : 'OFF';
+        };
+        setFlowBtn(dom.toggleFlow1, flows.f1, 'on-green');
+        setFlowBtn(dom.toggleFlow2, flows.f2, 'on-blue');
+        setFlowBtn(dom.toggleFlow3, flows.f3, 'on-amber');
+        setFlowBtn(dom.toggleFlow4, flows.f4, 'on-violet');
+
+        ['C1','C2','C3','C4'].forEach(c => {
+          const btn = dom['kill' + c];
+          btn.classList.toggle('killed', failed[c]);
+          btn.querySelector('.k-status').textContent = failed[c] ? 'FAILED' : 'ONLINE';
+        });
+      }
+
+      /* =========================================================================
+       * 9. INSPECTOR & CONSOLE UPDATERS
+       * ========================================================================= */
+      function selectNode(id) { state.selectedNode = id; updateAll(); }
+
+      function updateInspectorReplay(ctx) {
+        const n = NODES[state.selectedNode] || NODES.E1;
+        dom.inspSandboxAction.classList.add('hidden');
+        dom.inspIcon.textContent = n.id === 'RYU' ? 'OF' : n.id;
+        dom.inspTitle.textContent = n.id === 'RYU' ? 'Ryu SDN Controller' : `Switch ${n.id} (${n.layer})`;
+        dom.inspSubtitle.textContent = n.id === 'RYU' ? '127.0.0.1:6653 · OpenFlow 1.3' : `${n.pod} · Open vSwitch`;
+        dom.inspLayerPod.textContent = `${n.layer} · ${n.pod}`;
+        dom.inspRole.textContent = n.role;
+
+        let st = 'SLEEP', pillCls = 'pill', pwr = '0 units (PORT_DOWN)', pwrCls = 'insp-val mono c-muted';
+        if (n.id === 'RYU') { st = 'ONLINE'; pillCls = 'pill pill-violet'; pwr = 'Host VM Control'; pwrCls = 'insp-val mono c-violet'; }
+        else if (ctx.isBaseCong && (n.id === 'E1' || n.id === 'A1')) { st = 'CONGESTED'; pillCls = 'pill pill-red'; pwr = '118 units (Queue Full)'; pwrCls = 'insp-val mono c-red'; }
+        else if (ctx.isAllAwake) { st = 'ACTIVE'; pillCls = 'pill pill-emerald'; pwr = '118 units (Awake)'; pwrCls = 'insp-val mono c-emerald'; }
+        else if (GREEN_SW.has(n.id)) { st = 'ACTIVE'; pillCls = 'pill pill-emerald'; pwr = '118 units (Awake)'; pwrCls = 'insp-val mono c-emerald'; }
+        else if (FAST_SW.has(n.id) && ctx.isFast) { st = 'FAST_LANE'; pillCls = 'pill pill-cyan'; pwr = '118 units (Woken)'; pwrCls = 'insp-val mono c-cyan'; }
+
+        dom.inspStateBadge.textContent = st;
+        dom.inspStateBadge.className = `${pillCls} mono`;
+        dom.inspPower.textContent = pwr;
+        dom.inspPower.className = pwrCls;
+
+        if (n.id === 'RYU') dom.inspPorts.textContent = `20 TCP 6653 channels · Active switches: ${ctx.pt.switches}/20`;
+        else if (n.id === 'E1') dom.inspPorts.textContent = `e1-p1(H1), e1-p2(H2), e1-p3(A1 ${ctx.pt.e1_p3.toFixed(1)}M), e1-p4(A2 ${ctx.pt.e1_p4.toFixed(1)}M)`;
+        else {
+          const nbrs = LINKS.filter(l => l.a === n.id || l.b === n.id).map(l => l.a === n.id ? l.b : l.a);
+          dom.inspPorts.textContent = st === 'SLEEP' ? 'ALL PORTS DOWN (SLEEP)' : `Active links -> ${nbrs.join(', ')}`;
+        }
+      }
+
+      function updateInspectorSandbox(sb) {
+        const n = NODES[state.selectedNode] || NODES.C1;
+        dom.inspIcon.textContent = n.id === 'RYU' ? 'OF' : n.id;
+        dom.inspTitle.textContent = n.id === 'RYU' ? 'Ryu SDN Controller' : `Switch ${n.id} (${n.layer})`;
+        dom.inspSubtitle.textContent = n.id === 'RYU' ? 'Sandbox Multi-Core & Failover Mode' : `${n.pod} · Open vSwitch`;
+        dom.inspLayerPod.textContent = `${n.layer} · ${n.pod}`;
+        dom.inspRole.textContent = n.role;
+
+        const isCore = ['C1','C2','C3','C4'].includes(n.id);
+        const isFailed = state.sandbox.failed[n.id];
+        const isActive = sb.activeSwitches.has(n.id);
+
+        if (isCore) {
+          dom.inspSandboxAction.classList.remove('hidden');
+          dom.btnInspKillToggle.textContent = isFailed ? `Restore Core Switch ${n.id}` : `Kill Core Switch ${n.id} (Simulate Failure)`;
+          dom.btnInspKillToggle.className = isFailed ? 'btn btn-emerald' : 'btn btn-danger';
+        } else {
+          dom.inspSandboxAction.classList.add('hidden');
+        }
+
+        if (n.id === 'RYU') {
+          dom.inspStateBadge.textContent = 'ONLINE'; dom.inspStateBadge.className = 'pill pill-violet mono';
+          dom.inspPower.textContent = 'Control Plane'; dom.inspPower.className = 'insp-val mono c-violet';
+          dom.inspPorts.textContent = `Managing 20 switches · Active cores: ${sb.activeCores.join(', ') || 'None'}`;
+        } else if (isFailed) {
+          dom.inspStateBadge.textContent = 'FAILED'; dom.inspStateBadge.className = 'pill pill-red mono';
+          dom.inspPower.textContent = '0 units (OFFLINE)'; dom.inspPower.className = 'insp-val mono c-red';
+          dom.inspPorts.textContent = 'LINK_DOWN on all 4 aggregation ports';
+        } else if (isActive) {
+          dom.inspStateBadge.textContent = 'ACTIVE'; dom.inspStateBadge.className = 'pill pill-emerald mono';
+          dom.inspPower.textContent = '118 units (Awake)'; dom.inspPower.className = 'insp-val mono c-emerald';
+          const actNbrs = LINKS.filter(l => (l.a === n.id || l.b === n.id) && sb.activeLinks.has(l.id)).map(l => l.a === n.id ? l.b : l.a);
+          dom.inspPorts.textContent = `Active ports -> ${actNbrs.join(', ')}`;
+        } else {
+          dom.inspStateBadge.textContent = 'SLEEP'; dom.inspStateBadge.className = 'pill mono';
+          dom.inspPower.textContent = '0 units (PORT_DOWN)'; dom.inspPower.className = 'insp-val mono c-muted';
+          dom.inspPorts.textContent = 'ALL PORTS DOWN (SLEEP)';
+        }
+      }
+
+      function updateConsoleReplay() {
+        const list = REPLAY_EVENTS[state.replayController].filter(e => e.t <= state.t + 0.05);
+        const key = `R-${state.replayController}-${list.length}`;
+        if (key === lastConsoleKey) return;
+        lastConsoleKey = key;
+
+        dom.consoleModeTag.textContent = state.replayController === 'proposed' ? 'energy_qos_controller.py' : 'baseline_controller.py';
+        dom.consoleModeTag.className = state.replayController === 'proposed' ? 'pill pill-emerald mono' : 'pill pill-red mono';
+        dom.openflowConsole.innerHTML = list.map(e =>
+          `<div class="log-row"><span class="c-muted">[t=${String(Math.floor(e.t)).padStart(2,'0')}s]</span><span class="${e.cls}" style="font-weight:700">[${e.tag}]</span><span>${e.msg}</span></div>`
+        ).join('');
+        dom.openflowConsole.scrollTop = dom.openflowConsole.scrollHeight;
+      }
+
+      function updateConsoleSandbox() {
+        const key = `S-${state.sandbox.logs.length}`;
+        if (key === lastConsoleKey) return;
+        lastConsoleKey = key;
+
+        dom.consoleModeTag.textContent = 'ryu_4core_failover_sandbox.py';
+        dom.consoleModeTag.className = 'pill pill-violet mono';
+        dom.openflowConsole.innerHTML = state.sandbox.logs.map(e =>
+          `<div class="log-row"><span class="c-muted">[${e.ts}]</span><span class="${e.cls}" style="font-weight:700">[${e.tag}]</span><span>${e.msg}</span></div>`
+        ).join('');
+        dom.openflowConsole.scrollTop = dom.openflowConsole.scrollHeight;
+      }
+
+      /* =========================================================================
+       * 10. SYNCHRONIZED CANVAS CHARTS
+       * ========================================================================= */
+      function setupCanvas(canvas) {
+        const r = canvas.getBoundingClientRect();
+        const dpr = window.devicePixelRatio || 1;
+        const w = Math.max(100, Math.floor(r.width)), h = Math.max(80, Math.floor(r.height));
+        if (canvas.width !== Math.floor(w * dpr) || canvas.height !== Math.floor(h * dpr)) {
+          canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+        }
+        const ctx = canvas.getContext('2d');
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        return { ctx, w, h };
+      }
+
+      function drawPowerChart() {
+        const { ctx, w, h } = setupCanvas(dom.chartPower);
+        const pad = { l: 40, r: 12, t: 14, b: 22 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        ctx.clearRect(0, 0, w, h);
+
+        const xOf = t => pad.l + (t / state.maxT) * pw;
+        const yOf = v => pad.t + ph - (v / 5400) * ph;
+
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.12)';
+        ctx.fillRect(xOf(44), pad.t, xOf(68) - xOf(44), ph);
+
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1; ctx.fillStyle = '#64748b'; ctx.font = '10px monospace'; ctx.textAlign = 'right';
+        [0, 1500, 3000, 4664].forEach(v => {
+          const y = yOf(v);
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+          ctx.fillText(v === 4664 ? '4.7k' : (v === 0 ? '0' : `${v/1000}k`), pad.l - 5, y + 3);
+        });
+        ctx.textAlign = 'center';
+        [0, 20, 44, 68, 100].forEach(s => ctx.fillText(`${s}s`, xOf(s), h - 6));
+
+        // Baseline red dashed
+        ctx.save(); ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 1.8; ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        state.data.baseline.forEach((p, i) => i ? ctx.lineTo(xOf(p.t), yOf(p.power)) : ctx.moveTo(xOf(p.t), yOf(p.power)));
+        ctx.stroke(); ctx.restore();
+
+        // Proposed solid cyan
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.3;
+        ctx.beginPath();
+        state.data.proposed.forEach((p, i) => i ? ctx.lineTo(xOf(p.t), yOf(p.power)) : ctx.moveTo(xOf(p.t), yOf(p.power)));
+        ctx.stroke();
+
+        // Playhead
+        const px = xOf(state.t);
+        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+      }
+
+      function drawThroughputChart() {
+        const { ctx, w, h } = setupCanvas(dom.chartThroughput);
+        const pad = { l: 36, r: 12, t: 14, b: 22 };
+        const pw = w - pad.l - pad.r, ph = h - pad.t - pad.b;
+        ctx.clearRect(0, 0, w, h);
+
+        const xOf = t => pad.l + (t / state.maxT) * pw;
+        const yOf = v => pad.t + ph - (Math.min(12.5, v) / 12.5) * ph;
+
+        ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1; ctx.fillStyle = '#64748b'; ctx.font = '10px monospace'; ctx.textAlign = 'right';
+        [0, 3, 6, 10].forEach(v => {
+          const y = yOf(v);
+          ctx.beginPath(); ctx.moveTo(pad.l, y); ctx.lineTo(w - pad.r, y); ctx.stroke();
+          ctx.fillText(`${v}M`, pad.l - 5, y + 3);
+        });
+        ctx.textAlign = 'center';
+        [0, 20, 44, 68, 100].forEach(s => ctx.fillText(`${s}s`, xOf(s), h - 6));
+
+        // 3.0 Mbps threshold
+        ctx.save(); ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([3, 3]);
+        ctx.beginPath(); ctx.moveTo(pad.l, yOf(3.0)); ctx.lineTo(w - pad.r, yOf(3.0)); ctx.stroke(); ctx.restore();
+
+        const series = state.replayController === 'proposed' ? state.data.proposed : state.data.baseline;
+        ctx.strokeStyle = state.replayController === 'baseline' ? '#f97316' : '#10b981'; ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        series.forEach((p, i) => i ? ctx.lineTo(xOf(p.t), yOf(p.e1_p3)) : ctx.moveTo(xOf(p.t), yOf(p.e1_p3)));
+        ctx.stroke();
+
+        ctx.strokeStyle = '#06b6d4'; ctx.lineWidth = 2.1;
+        ctx.beginPath();
+        series.forEach((p, i) => i ? ctx.lineTo(xOf(p.t), yOf(p.e1_p4)) : ctx.moveTo(xOf(p.t), yOf(p.e1_p4)));
+        ctx.stroke();
+
+        const px = xOf(state.t);
+        ctx.strokeStyle = '#f8fafc'; ctx.lineWidth = 1.3;
+        ctx.beginPath(); ctx.moveTo(px, pad.t); ctx.lineTo(px, pad.t + ph); ctx.stroke();
+      }
+
+      /* =========================================================================
+       * 11. 60FPS PACKET ANIMATION LOOP
+       * ========================================================================= */
+      function interp(path, prog) {
+        const segs = path.length - 1;
+        const sc = Math.max(0, Math.min(segs - 0.0001, prog * segs));
+        const i = Math.floor(sc), f = sc - i;
+        const a = coords(path[i]), b = coords(path[i + 1]);
+        return { x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f };
+      }
+
+      function animate(now) {
+        if (!state.lastFrame) state.lastFrame = now;
+        const dt = Math.min(0.08, (now - state.lastFrame) / 1000);
+        state.lastFrame = now;
+
+        if (state.appMode === 'replay') {
+          if (state.playing) {
+            state.t += dt * 3.0 * state.speed;
+            if (state.t >= state.maxT) { state.t = state.maxT; setPlaying(false); }
+            updateAll();
+          }
+          const series = state.replayController === 'proposed' ? state.data.proposed : state.data.baseline;
+          const pt = getPointAtTime(series, state.t);
+          const isProp = state.replayController === 'proposed';
+          const inBurst = state.t >= 44 && state.t <= 56.5;
+          const isBaseCong = !isProp && state.t >= 44 && state.t <= 72;
+
+          if (pt.e1_p3 > 0.2) {
+            state.accum.g += dt * (pt.e1_p3 > 6 ? 7 : 2.2);
+            while (state.accum.g >= 1) {
+              state.accum.g -= 1;
+              state.packets.push({ path: ['H1','E1','A1','C1','A7','E8','H16'], p: 0, v: pt.e1_p3 > 6 ? 0.55 : 0.35, c: isBaseCong ? '#f97316' : (pt.e1_p3 > 6 ? '#f59e0b' : '#34d399'), r: 3.8 });
+            }
+          }
+          if (inBurst) {
+            state.accum.b += dt * (isProp ? 6 : 4);
+            while (state.accum.b >= 1) {
+              state.accum.b -= 1;
+              if (isProp) state.packets.push({ path: ['H2','E1','A2','C3','A8','E8','H15'], p: 0, v: 0.72, c: '#38bdf8', r: 4.4 });
+              else state.packets.push({ path: ['H2','E1','A1','C1','A7','E8','H15'], p: 0, v: 0.25, c: '#38bdf8', r: 4.1, dropAtE1: Math.random() < 0.45 });
+            }
+          }
+          if (isBaseCong) {
+            state.accum.d += dt * 10;
+            while (state.accum.d >= 1) {
+              state.accum.d -= 1;
+              state.drops.push({ x: NODES.E1.x + (Math.random()-0.5)*14, y: NODES.E1.y - 10, vx: (Math.random()-0.5)*60, vy: -30 - Math.random()*25, life: 1 });
+            }
+          }
+        } else {
+          // Sandbox Mode Packet Spawning across all active flows
+          const sb = computeSandboxState();
+          sb.activePaths.forEach((ap, idx) => {
+            const key = ['g','b','a','v'][idx % 4];
+            state.accum[key] += dt * 3.2;
+            while (state.accum[key] >= 1) {
+              state.accum[key] -= 1;
+              state.packets.push({ path: ap.nodes, p: 0, v: ap.speed, c: ap.color, r: 4.1 });
+            }
+          });
+        }
+
+        // Advance packets & drops
+        const nextP = [];
+        for (const pk of state.packets) {
+          pk.p += dt * pk.v;
+          if (pk.dropAtE1 && pk.p >= 0.24) {
+            state.drops.push({ x: NODES.E1.x, y: NODES.E1.y - 10, vx: (Math.random()-0.5)*65, vy: -35 - Math.random()*25, life: 1 });
+            continue;
+          }
+          if (pk.p < 1) nextP.push(pk);
+        }
+        state.packets = nextP.slice(-70);
+
+        const nextD = [];
+        for (const d of state.drops) {
+          d.x += d.vx * dt; d.y += d.vy * dt; d.vy += 65 * dt; d.life -= dt * 1.5;
+          if (d.life > 0) nextD.push(d);
+        }
+        state.drops = nextD.slice(-36);
+
+        dom.layerPackets.innerHTML = '';
+        for (const pk of state.packets) {
+          const pos = interp(pk.path, pk.p);
+          dom.layerPackets.appendChild(svgEl('circle', { cx: pos.x.toFixed(1), cy: pos.y.toFixed(1), r: pk.r, fill: pk.c, stroke: '#090e1a', 'stroke-width': '1' }));
+        }
+        for (const d of state.drops) {
+          dom.layerPackets.appendChild(svgEl('circle', { cx: d.x.toFixed(1), cy: d.y.toFixed(1), r: (3*d.life+1).toFixed(1), fill: '#ef4444', opacity: d.life.toFixed(2) }));
+        }
+        requestAnimationFrame(animate);
+      }
+
+      /* =========================================================================
+       * 12. INTERACTIONS, FAILOVER HANDLERS & CSV PARSER
+       * ========================================================================= */
+      function setAppMode(mode) {
+        state.appMode = mode;
+        state.packets = []; state.drops = []; lastConsoleKey = '';
+        if (mode === 'replay') {
+          dom.tabReplay.className = 'tab-btn active-replay';
+          dom.tabSandbox.className = 'tab-btn';
+          dom.deckReplay.classList.remove('hidden');
+          dom.deckSandbox.classList.add('hidden');
+        } else {
+          setPlaying(false);
+          dom.tabReplay.className = 'tab-btn';
+          dom.tabSandbox.className = 'tab-btn active-sandbox';
+          dom.deckReplay.classList.add('hidden');
+          dom.deckSandbox.classList.remove('hidden');
+        }
+        updateAll();
+      }
+
+      function setPlaying(flag) {
+        state.playing = flag;
+        dom.btnPlayPause.innerHTML = flag ? '&#10074;&#10074; Pause' : '&#9654; Play';
+      }
+
+      function toggleCoreKill(coreId) {
+        const wasFailed = state.sandbox.failed[coreId];
+        state.sandbox.failed[coreId] = !wasFailed;
+        state.packets = [];
+        if (!wasFailed) {
+          pushSandboxLog('DOWN', 'c-red', `OFPPortStatus LINK_DOWN: Core switch ${coreId} failed! Checking alternate core on same plane...`);
+          const sb = computeSandboxState();
+          sb.failoverEvents.forEach(ev => pushSandboxLog('REROUTE', 'c-amber', `Ryu auto-failover: ${ev} (0 packet drops).`));
+          sb.planeOutages.forEach(out => pushSandboxLog('OUTAGE', 'c-red', `CRITICAL: ${out} — no backup core remaining on plane!`));
+        } else {
+          pushSandboxLog('UP', 'c-emerald', `Core switch ${coreId} restored ONLINE. Rebalancing Fat-Tree flows.`);
+        }
+        lastConsoleKey = '';
+        updateAll();
+      }
+
+      function toggleFlow(key, label) {
+        state.sandbox.flows[key] = !state.sandbox.flows[key];
+        state.packets = [];
+        pushSandboxLog('FLOW', state.sandbox.flows[key] ? 'c-cyan' : 'c-muted', `${label} ${state.sandbox.flows[key] ? 'ENABLED' : 'DISABLED'}.`);
+        lastConsoleKey = '';
+        updateAll();
+      }
+
+      function parseCsv(text, fallback) {
+        const lines = text.trim().split(/\r?\n/).filter(Boolean);
+        if (lines.length < 2) throw new Error('CSV needs header + data rows.');
+        const hdr = lines[0].split(',').map(h => h.trim().toLowerCase());
+        const col = keys => hdr.findIndex(h => keys.some(k => h.includes(k)));
+        const iT = col(['elapsed','time','sec']), iM = col(['mode','state']), iSw = col(['switch']),
+              iLk = col(['link']), iP = col(['power','unit']), iPes = col(['pes','saving']),
+              iP3 = col(['e1_p3','p3','green']), iP4 = col(['e1_p4','p4','blue','prio']);
+        const out = [];
+        for (let i = 1; i < lines.length; i++) {
+          const c = lines[i].split(',').map(x => x.trim());
+          if (c.length < 2) continue;
+          const t = iT >= 0 && !isNaN(+c[iT]) ? +c[iT] : (i - 1) * 2;
+          const fb = getPointAtTime(fallback, t);
+          const switches = iSw >= 0 && !isNaN(+c[iSw]) ? Math.round(+c[iSw]) : fb.switches;
+          const links = iLk >= 0 && !isNaN(+c[iLk]) ? Math.round(+c[iLk]) : fb.links;
+          const power = iP >= 0 && !isNaN(+c[iP]) ? +c[iP] : fb.power;
+          const pes = iPes >= 0 && !isNaN(+c[iPes]) ? +c[iPes] : ((4664 - power) / 4664) * 100;
+          const mode = iM >= 0 && c[iM] ? c[iM] : (switches <= 5 ? 'SLEEP' : (switches <= 10 ? 'FAST_LANE' : 'ALL_AWAKE'));
+          out.push({ t, mode, switches, links, power, pes, e1_p3: iP3 >= 0 && !isNaN(+c[iP3]) ? +c[iP3] : fb.e1_p3, e1_p4: iP4 >= 0 && !isNaN(+c[iP4]) ? +c[iP4] : fb.e1_p4 });
+        }
+        return out.sort((a, b) => a.t - b.t);
+      }
+
+      function bindEvents() {
+        dom.tabReplay.addEventListener('click', () => setAppMode('replay'));
+        dom.tabSandbox.addEventListener('click', () => setAppMode('sandbox'));
+
+        dom.btnModeProposed.addEventListener('click', () => {
+          state.replayController = 'proposed'; state.packets = []; state.drops = []; lastConsoleKey = '';
+          dom.btnModeProposed.className = 'seg-btn active-green'; dom.btnModeBaseline.className = 'seg-btn';
+          updateAll();
+        });
+        dom.btnModeBaseline.addEventListener('click', () => {
+          state.replayController = 'baseline'; state.packets = []; state.drops = []; lastConsoleKey = '';
+          dom.btnModeBaseline.className = 'seg-btn active-red'; dom.btnModeProposed.className = 'seg-btn';
+          updateAll();
+        });
+
+        dom.btnPlayPause.addEventListener('click', () => { if (state.t >= state.maxT) state.t = 0; setPlaying(!state.playing); });
+        dom.btnResetTime.addEventListener('click', () => { setPlaying(false); state.t = 0; state.packets = []; state.drops = []; updateAll(); });
+        dom.timelineSlider.addEventListener('input', e => { state.t = +e.target.value; updateAll(); });
+
+        document.querySelectorAll('.speed-btn').forEach(b => b.addEventListener('click', () => {
+          state.speed = +b.dataset.speed;
+          document.querySelectorAll('.speed-btn').forEach(x => x.className = 'seg-btn speed-btn mono');
+          b.className = 'seg-btn speed-btn mono active-cyan';
+        }));
+        document.querySelectorAll('.jump-btn').forEach(b => b.addEventListener('click', () => {
+          state.t = Math.min(state.maxT, +b.dataset.jump); state.packets = []; state.drops = []; updateAll();
+        }));
+        document.querySelectorAll('.quick-sel').forEach(b => b.addEventListener('click', () => selectNode(b.dataset.select)));
+
+        // Sandbox toggles
+        dom.toggleFlow1.addEventListener('click', () => toggleFlow('f1', 'Flow 1 (Pod 1->4 Routine)'));
+        dom.toggleFlow2.addEventListener('click', () => toggleFlow('f2', 'Flow 2 (Pod 1->4 DSCP 46)'));
+        dom.toggleFlow3.addEventListener('click', () => toggleFlow('f3', 'Flow 3 (Pod 2->3 Routine)'));
+        dom.toggleFlow4.addEventListener('click', () => toggleFlow('f4', 'Flow 4 (Pod 2->3 DSCP 34 Video)'));
+
+        ['C1','C2','C3','C4'].forEach(c => dom['kill'+c].addEventListener('click', () => toggleCoreKill(c)));
+        dom.btnInspKillToggle.addEventListener('click', () => {
+          if (['C1','C2','C3','C4'].includes(state.selectedNode)) toggleCoreKill(state.selectedNode);
+        });
+
+        // Sandbox Presets
+        dom.presetQuiet.addEventListener('click', () => {
+          state.sandbox.flows = { f1: true, f2: false, f3: false, f4: false };
+          state.sandbox.failed = { C1: false, C2: false, C3: false, C4: false };
+          state.packets = []; pushSandboxLog('PRESET', 'c-emerald', 'Quiet Night: Only Flow 1 active on C1 (5 switches, 974 units, 79.1% PES).');
+          lastConsoleKey = ''; updateAll();
+        });
+        dom.presetAll4.addEventListener('click', () => {
+          state.sandbox.flows = { f1: true, f2: true, f3: true, f4: true };
+          state.sandbox.failed = { C1: false, C2: false, C3: false, C4: false };
+          state.packets = []; pushSandboxLog('PRESET', 'c-violet', 'All 4 Cores Active (ECMP Multi-Pod): C1, C2, C3, C4 carrying parallel flows.');
+          lastConsoleKey = ''; updateAll();
+        });
+        dom.presetFailC3.addEventListener('click', () => {
+          state.sandbox.flows = { f1: true, f2: true, f3: false, f4: false };
+          state.sandbox.failed = { C1: false, C2: false, C3: true, C4: false };
+          state.packets = []; pushSandboxLog('FAILOVER', 'c-amber', 'Demo C3 Failover: C3 killed! Ryu woke C4 and rerouted DSCP 46 (A2->C4->A8).');
+          lastConsoleKey = ''; updateAll();
+        });
+        dom.presetFailC1.addEventListener('click', () => {
+          state.sandbox.flows = { f1: true, f2: true, f3: false, f4: false };
+          state.sandbox.failed = { C1: true, C2: false, C3: false, C4: false };
+          state.packets = []; pushSandboxLog('FAILOVER', 'c-amber', 'Demo C1 Failover: C1 killed! Ryu woke C2 and rerouted Routine Flow 1 (A1->C2->A7).');
+          lastConsoleKey = ''; updateAll();
+        });
+
+        // CSV Modal
+        const closeCsv = () => dom.csvModal.classList.add('hidden');
+        dom.btnOpenCsvModal.addEventListener('click', () => { dom.csvStatusMsg.classList.add('hidden'); dom.csvModal.classList.remove('hidden'); });
+        dom.btnCloseCsvModal.addEventListener('click', closeCsv);
+        dom.btnModalCancel.addEventListener('click', closeCsv);
+        const resetThesis = () => {
+          const f = buildThesisDataset();
+          state.data.proposed = f.proposed; state.data.baseline = f.baseline; state.maxT = 104; state.t = 16;
+          dom.timelineSlider.max = 104; dom.maxTimeReadout.textContent = '104s';
+          dom.datasetSourceBadge.textContent = 'Verified Ch. 4 Dataset (Mininet + Ryu OF 1.3)';
+          dom.btnQuickResetData.classList.add('hidden');
+          dom.csvStatusMsg.textContent = 'Restored verified thesis dataset.'; dom.csvStatusMsg.className = 'pill pill-emerald';
+          updateAll();
+        };
+        dom.btnModalResetThesis.addEventListener('click', resetThesis);
+        dom.btnQuickResetData.addEventListener('click', resetThesis);
+        dom.btnApplyCsv.addEventListener('click', async () => {
+          const fp = dom.fileProposedCsv.files[0], fb = dom.fileBaselineCsv.files[0];
+          if (!fp && !fb) { dom.csvStatusMsg.textContent = 'Select at least one CSV file.'; dom.csvStatusMsg.className = 'pill pill-red'; return; }
+          try {
+            if (fp) state.data.proposed = parseCsv(await fp.text(), defaultData.proposed);
+            if (fb) state.data.baseline = parseCsv(await fb.text(), defaultData.baseline);
+            state.maxT = Math.max(10, Math.round(Math.max(state.data.proposed.at(-1).t, state.data.baseline.at(-1).t)));
+            state.t = 0; dom.timelineSlider.max = state.maxT; dom.maxTimeReadout.textContent = `${state.maxT}s`;
+            dom.datasetSourceBadge.textContent = 'Custom CSV Dataset Loaded';
+            dom.btnQuickResetData.classList.remove('hidden');
+            updateAll(); closeCsv();
+          } catch (err) {
+            dom.csvStatusMsg.textContent = err.message; dom.csvStatusMsg.className = 'pill pill-red';
+          }
+        });
+
+        // Chart click-to-seek
+        const bindSeek = (cv, pl) => cv.addEventListener('click', e => {
+          if (state.appMode !== 'replay') return;
+          const r = cv.getBoundingClientRect();
+          const ratio = Math.max(0, Math.min(1, (e.clientX - r.left - pl) / Math.max(10, r.width - pl - 12)));
+          state.t = ratio * state.maxT; updateAll();
+        });
+        bindSeek(dom.chartPower, 40);
+        bindSeek(dom.chartThroughput, 36);
+
+        window.addEventListener('keydown', e => {
+          if (e.code === 'Space' && state.appMode === 'replay' && !['INPUT','BUTTON'].includes(document.activeElement.tagName)) {
+            e.preventDefault(); if (state.t >= state.maxT) state.t = 0; setPlaying(!state.playing);
+          }
+        });
+        window.addEventListener('resize', () => { drawPowerChart(); drawThroughputChart(); });
+      }
+
+      window.addEventListener('DOMContentLoaded', () => {
+        buildStaticSvg();
+        bindEvents();
+        updateAll();
+        requestAnimationFrame(animate);
+      });
+    })();
+  </script>
+</body>
+</html>
